@@ -54,6 +54,8 @@ export const T = {
   gapSmall: 2,
   gapBig: 3,
   gapSwitch: 10,
+  /** Starting layouts the enemy tries, to find one where nobody loses a piece for free. */
+  fairTries: 150,
 
   // Modifiers for bosses and underbosses
   modOdds: [25, 50, 25],

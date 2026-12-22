@@ -1,0 +1,24 @@
+CHESSLIKE: COMPUTER TEST
+
+START
+1. Open the folder S:\Chesslike\game
+2. Double-click "Play on this computer".
+3. A black window opens, then the game opens in your browser.
+   Keep the black window open while you play. Close it when you're done.
+
+TRY THESE (about 20 minutes)
+[ ] Open the book. Do you hear music?
+[ ] New game, Squire, Begin, Go to battle 1.
+[ ] Move your pieces around before the fight, then press Fight.
+[ ] Click a piece, then a square. Then try dragging a piece instead.
+[ ] Right-click a piece, a card and a fog square. Is it clear what they do?
+[ ] Put the enemy king in check. Does the damage feel good?
+[ ] Win, upgrade a piece, take a card, and visit the shop after battle 2.
+[ ] Reach the first underboss at battle 5.
+[ ] Close the browser in the middle of a fight and start again.
+    "Continue" should put you back in the same position.
+
+TELL ME
+- Was anything confusing, ugly, too small or too slow?
+- Did battles take too long? Were they too easy or too hard?
+- If something breaks: what did you just click, and what did you see?

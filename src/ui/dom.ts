@@ -64,10 +64,11 @@ let toastN = 0;
 export function toast(text: string, kind = ''): void {
   const t = h('div', { class: 'toast ' + kind }, text);
   $('toasts').append(t);
-  while ($('toasts').children.length > 3) $('toasts').firstChild!.remove();
+  const calm = !!document.querySelector('.page');
+  while ($('toasts').children.length > (calm ? 1 : 3)) $('toasts').firstChild!.remove();
   const id = ++toastN;
-  setTimeout(() => t.classList.add('bye'), 2600 + text.length * 25);
-  setTimeout(() => t.remove(), 3100 + text.length * 25);
+  setTimeout(() => t.classList.add('bye'), (calm ? 1300 : 2400) + text.length * 25);
+  setTimeout(() => t.remove(), (calm ? 1700 : 2900) + text.length * 25);
   void id;
 }
 export const say = (t: string): void => {

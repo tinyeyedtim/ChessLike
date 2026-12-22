@@ -1,0 +1,33 @@
+CHESSLIKE: PHONE TEST
+
+START
+1. Make sure your phone is on the same Wi-Fi as this computer.
+2. Open the folder S:\Chesslike\game
+3. Double-click "Play on your phone".
+4. If Windows asks about the firewall, choose Allow for PRIVATE networks.
+5. Point your phone's camera at the square code on the screen and tap the link.
+   Keep the black window open while you play. This does not go on the internet.
+
+IF IT WON'T OPEN ON THE PHONE
+- Check that the phone is on your home Wi-Fi, not mobile data or guest Wi-Fi.
+- Turn off any VPN on the phone or the computer.
+- Close the black window, start again, and choose Allow if Windows asks.
+
+TRY THESE (about 15 minutes)
+[ ] Open the book. Do you hear music? (Check the silent switch.)
+[ ] Play a battle holding the phone upright, then turn it sideways.
+[ ] Tap a piece, then a square. Then try dragging one.
+[ ] Hold your finger on a piece and on a card to read them.
+[ ] Pinch to zoom in on the board, then tap the magnifier to zoom out.
+[ ] Visit the shop after battle 2. Is everything easy to tap and read?
+[ ] Lock the phone in the middle of a fight, wait a minute, and unlock it.
+[ ] Close the page and open it again. "Continue" should bring you back.
+
+TELL ME
+- What kind of phone it is.
+- Did it stutter, get hot, or show anything cut off or too small?
+
+GOOD TO KNOW
+- Your phone and computer keep separate saves.
+- Playing with no connection can't be tested this way. Phones only allow it
+  on a real website address. I test that part on this computer.

@@ -124,8 +124,8 @@ export function planFoe(run: Run): FoePlan {
     plan.trait = [boss.id];
     if (plan.trait.includes('beggar')) {
       const points = Math.round(units.reduce((n, t) => n + VAL[t], 0));
-      const room = Math.min(T.beggarRows * run.N, T.armyByBoard[run.N]! - 1 + run.N);
-      const pawns = Math.min(points, room);
+      // Never more than two pieces ahead of the player. The rest wait at the edge of the page.
+      const pawns = Math.min(points, run.army.length + 1, T.beggarRows * run.N);
       const extra = Math.min(T.beggarExtraHealth, points - pawns);
       plan.hp += extra;
       plan.reserve = points - pawns - extra;
@@ -142,9 +142,14 @@ export function planFoe(run: Run): FoePlan {
   units = units.slice(0, Math.max(1, 3 * run.N - 3));
   plan.units = units;
 
+  /** How many pieces this card would add to his side. One is the most allowed, all cards together. */
+  const grows = (id: string): number => {
+    const all: Unit[] = [{ id: 0, t: 'k', ups: [] }, ...units.map((t, i) => ({ id: i + 1, t, ups: [] }))];
+    return fieldArmy(all, [...plan.mods, id], run.N).length - all.length;
+  };
   const late = battle > 10 || units.includes('q');
   const add = (tier: 'easy' | 'medium' | 'elite'): void => {
-    const pool = CARDS.filter((c) => c.tier === tier && c.boss && !plan.mods.includes(c.id) && CARD_OK(c.id, ['k', ...units], late));
+    const pool = CARDS.filter((c) => c.tier === tier && c.boss && !plan.mods.includes(c.id) && CARD_OK(c.id, ['k', ...units], late) && grows(c.id) <= (plan.trait.includes('beggar') ? 0 : 1));
     if (pool.length) plan.mods.push(r.pick(pool).id);
   };
   if (kind === 'normal') {
@@ -159,7 +164,7 @@ export function planFoe(run: Run): FoePlan {
     plan.cap = T.modCap[part]! + Math.floor((run.leg - 1) / T.runsPerMod);
     if (plan.trait.includes('mirror')) {
       const last = run.lastElite;
-      if (last && CARD[last]!.boss && CARD_OK(last, ['k', ...units], true)) plan.mods.push(last);
+      if (last && CARD[last]!.boss && CARD_OK(last, ['k', ...units], true) && grows(last) <= 1) plan.mods.push(last);
     }
     if (kind === 'boss' && !plan.mods.length) add('elite');
     while (plan.mods.length < plan.cap) {
@@ -369,13 +374,24 @@ export function startBattle(run: Run, plan: FoePlan, placeIn?: Placement): Start
   if (chosen) first = chosen.sq === 1 ? 1 : 0;
 
   let last: State | null = null;
+  // Of the first good layouts, take the one with the fewest pieces that could be captured at once.
+  let calm: State | null = null;
+  let risk = Infinity;
+  let good = 0;
   for (let i = 0; i < 500; i++) {
-    const fp = autoPlace(r, foeField, plan.mods, N, i / 40);
+    const fp = autoPlace(r, foeField, plan.mods, N, i / 25);
     if (plan.mods.includes('e29')) tuckIn(foeField, fp, N);
     const s = assemble(run, plan, field, place, foeField, fp, first, new Rng(plan.seed + i));
     if (!s) continue;
     last = s;
-    if (fine(s)) return { state: begin(s), place };
+    if (fine(s)) {
+      const n = hanging(s);
+      if (n < risk) {
+        risk = n;
+        calm = s;
+      }
+      if (n === 0 || ++good >= T.fairTries || i > 240) return { state: begin(calm!), place };
+    } else if (calm && i > 240) return { state: begin(calm), place };
     // Late tries also nudge the player's own pieces along their rows.
     if (i > 250) Object.assign(place, autoPlace(r, field, mine, N, 2));
   }
@@ -400,6 +416,23 @@ function begin(s: State): State {
 function fine(s: State): boolean {
   for (const k of s.ps) if (k.t === 'k') for (const p of s.ps) if (p.side !== k.side && attacks(s, p, k.sq)) return false;
   return !inCheck(s, 0) && !inCheck(s, 1);
+}
+
+/** What each side could really lose to a first move, in points. A guarded piece only counts if the attacker is worth less. */
+export function hanging(s: State): number {
+  let n = 0;
+  for (const p of s.ps) {
+    if (p.t === 'k') continue;
+    let cheap = Infinity;
+    let guarded = false;
+    for (const a of s.ps) {
+      if (a === p || !attacks(s, a, p.sq)) continue;
+      if (a.side === p.side) guarded = true;
+      else cheap = Math.min(cheap, VAL[a.t]);
+    }
+    if (cheap < Infinity) n += guarded ? Math.max(0, VAL[p.t] - cheap) : VAL[p.t];
+  }
+  return n;
 }
 
 function tuckIn(field: readonly FieldPiece[], place: Placement, N: number): void {

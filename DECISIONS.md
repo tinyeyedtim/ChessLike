@@ -114,3 +114,14 @@ This replaces the old route, the 10 difficulties, the old difficulty target, the
 - **Two difficulties replace the ten.** *Squire:* the enemy makes more mistakes, and losing restarts the same run with what you started it with. *King:* the real game, with the true ending and a gold crown.
 - **Targets for winning one run on King:** new player about 1 in 10, experienced about 5 in 10, master about 8 in 10. Early runs a little easier, late runs harder. On Squire an experienced player wins about 7 in 10. Tune with computer runs first, then the owner's own testing.
 
+
+## While building the screens (2026-12-22)
+
+- **No enemy starts more than two pieces ahead**, cards included. A card that would add more than one piece is never given to an enemy. The Beggar King keeps his extra pawns at the edge of the page, and they step in only while he isn't already two ahead. Reason: the owner's "never more than one or two difference". Before this he could field 23 pieces against 9.
+- **Fair starts:** the enemy tries many layouts and takes the one where the least can be captured for free on the first move. Reason: skill over luck.
+- **Unknown final boss:** name, colors, scene, chess set and ability all stay hidden until his king is found. A boss without fog is shown when the battle starts.
+- Before a battle the enemy's pieces are "Unknown" unless Peek or Scout Report is in play. The map shows underbosses, fog and enemy cards up to four battles ahead.
+- Permanent extra moves (upgrades, whole-run cards) can capture and give check. Once-per-battle moves can capture but never count as check.
+- Numbers use the font Grenze, because a 1 looks like an I in the manuscript fonts.
+- Painted boards are kept in memory and reused. Throwing them away while on screen made the board vanish.
+- After a loss as King, chess sets stay. "Practice on the big board" is open from the start for now, to make testing easier.

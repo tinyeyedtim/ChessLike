@@ -934,7 +934,7 @@ function rally(s: State, side: Side, max: number, why: string): void {
 /** Things bosses do on a schedule. */
 function bossClock(s: State): void {
   const t = s.tn[1];
-  if (s.trait.includes('beggar') && s.reserve > 0 && t % 2 === 0) {
+  if (s.trait.includes('beggar') && s.reserve > 0 && t % 2 === 0 && s.ps.filter((p) => p.side === 1).length < s.ps.filter((p) => p.side === 0).length + 2) {
     const spot = homeSpot(s, 1, 'p', 2);
     if (spot >= 0) {
       s.reserve--;

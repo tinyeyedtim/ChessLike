@@ -3,6 +3,7 @@ import { CARDS, PRICE, CARD } from '../src/data/cards';
 import { BOSSES, BUFFS, UNDERBOSSES } from '../src/data/foes';
 import { kindOf, T } from '../src/data/tuning';
 import { VAL } from '../src/engine/moves';
+import { currentMods, fieldArmy, hanging } from '../src/run/battle';
 import { Rng } from '../src/engine/rng';
 import {
   advance, beginBattle, buffDue, buffOffer, buyCard, cardCount, cardPrice, cardsFull, endBattle, gainCard, handLimit, keepLimit, loseRun, newMeta, newRun, openSetup, playCard,
@@ -128,6 +129,50 @@ describe('the whole game', () => {
       const mine = run.army.reduce((a, u) => a + VAL[u.t], 0);
       if (n < 15) expect(Math.abs(foe.reduce((a, t) => a + VAL[t], 0) - mine)).toBeLessThanOrEqual(3);
     }
+  });
+});
+
+describe('fair numbers', () => {
+  test('no enemy ever starts more than two pieces ahead, cards included', () => {
+    const r = new Rng(11);
+    for (let i = 0; i < 1500; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
+      run.leg = 1 + (i % 10);
+      run.N = run.leg >= 8 ? 10 : 8;
+      run.boss = BOSSES[i % 10]!.id;
+      run.battle = [25, 5, 10, 15, 20, 25][i % 6]!;
+      run.lastElite = i % 3 ? '' : 'x4';
+      const n = 3 + r.int(13);
+      run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
+      openSetup(run);
+      const foe = run.foe!;
+      foe.roll = 1;
+      run.buffs = BUFFS.slice(0, 9).map((b) => b.id);
+      const all = [{ id: 0, t: 'k' as const, ups: [] }, ...foe.units.map((t, j) => ({ id: j + 1, t, ups: [] }))];
+      expect(fieldArmy(all, currentMods(run, foe), run.N).length, `${foe.who} ${currentMods(run, foe)}`).toBeLessThanOrEqual(n + 2);
+    }
+  });
+});
+
+describe('fair starts', () => {
+  test('armies start without much that can be taken for free', () => {
+    const r = new Rng(21);
+    let bad = 0;
+    let points = 0;
+    for (let i = 0; i < 300; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
+      const n = 4 + r.int(12);
+      run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
+      run.battle = 6 + (i % 4);
+      openSetup(run);
+      beginBattle(run);
+      const h = hanging(run.state!);
+      points += h;
+      if (h > 0) bad++;
+    }
+    // Picking the first legal layout instead gives 0.62 and 3.8.
+    expect(bad / 300).toBeLessThan(0.18);
+    expect(points / 300).toBeLessThan(0.7);
   });
 });
 
