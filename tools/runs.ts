@@ -13,7 +13,7 @@ export function batch(k: number): void {
       seed++;
       const meta = newMeta();
       try {
-        const { res } = botRun(meta, seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: 1500, enemyNodes: 1500 }, +(e.DIFF ?? 0));
+        const { res } = botRun(meta, seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: 1500, enemyNodes: 1500 }, +(e.DIFF ?? 1));
         appendFileSync('.tools/runs.jsonl', JSON.stringify({ seed, ...res }) + '\n');
       } catch (x) {
         appendFileSync('.tools/runs.jsonl', JSON.stringify({ seed, error: String(x) }) + '\n');

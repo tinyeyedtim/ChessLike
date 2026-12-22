@@ -122,7 +122,7 @@ c('Counterpunch', 'Damage', 'If you block a check by moving a piece in the way, 
 c('Revenge', 'Damage', 'After you lose a piece, your next check deals 2 extra damage.', 'run', 1);
 c('Sacrifice Play', 'Damage', 'Losing a knight, bishop, rook or queen makes your next check deal double damage.', 3, 1, { need: 'o' });
 c('Field Medic', 'Health', 'Heal 1 health each time you win without losing a piece.', 'run', 0, { n: 1 });
-c('Royal Feast', 'Health', 'Heal 3 health after each special boss.', 'run', 0, { n: 3 });
+c('Royal Feast', 'Health', 'Heal 3 health after each underboss.', 'run', 0, { n: 3 });
 c('Triage', 'Health', 'Your med kits heal 1 extra health.', 'run', 0, { n: 1 });
 c('Tougher King', 'Health', "Raise your king's maximum health by 3.", 'run', 0, { n: 3 });
 c('Loan Shark', 'Money', 'Get $30 now. Pay back $4 after each of your next 4 wins.', 'use', 0, { kind: 'now', n: 30 });
@@ -187,7 +187,7 @@ c('All Hands', 'Pawn', 'A pawn that promotes can move again at once.', 'run', 1,
 c('Rally the Troops', 'Pieces', 'When the enemy king drops below half health, every piece you lost comes back, as far as there is room.', 'use', 1, { need: 'any' });
 c('Checkmate Bounty', 'Money', 'Winning by checkmate pays double.', 'run', 0);
 c('Copycat', 'Trick', 'Copies the last lasting card you bought or won.', 'run', 0, { need: 'copy' });
-c('Boss Trophy', 'Trick', 'When you beat the next special boss, this turns into one of his modifiers for the rest of the run.', 'run', 0);
+c('Boss Trophy', 'Trick', 'When you beat the next underboss, this turns into one of his modifiers for the rest of the run.', 'run', 0);
 c('Color Blind', 'Movement', 'Your bishops can step one square sideways to change color.', 'run', 1, { need: 'b' });
 c('Deep Strike', 'Board', "Place one knight or bishop on any square in your half before the battle starts, as long as it doesn't give check.", 'run', 1, { need: 'minor' });
 c('Shield Bearer', 'Defense', 'Your most valuable piece survives the first capture against it each battle, and the attacker bounces back.', 'run', 1, { need: 'any' });

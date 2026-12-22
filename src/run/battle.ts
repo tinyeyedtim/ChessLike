@@ -102,32 +102,26 @@ export function meets(need: string | undefined, units: readonly PT[], late: bool
 
 /** How many of the player's cards and buffs count when bosses get their modifiers. */
 export const playerMods = (run: Run): number =>
-  activeIds(run).filter((id) => CARD[id]!.type !== 'Money').length + (run.buff ? 1 : 0);
+  activeIds(run).filter((id) => CARD[id]!.type !== 'Money').length + run.buffs.length;
 
 export function planFoe(run: Run): FoePlan {
   const r = new Rng(run.rng);
   const battle = run.battle;
   const kind = kindOf(battle);
   const part = partOf(battle);
-  const d = run.diff;
+  const up = Math.floor((run.leg - 1) / T.runsPerHealth);
   let units = matchArmy(r, run.army, run.N, battle, T.sizeOdds);
   const plan: FoePlan = {
     battle, kind, who: '', units, mods: [], queue: [], roll: r.weigh(T.modOdds) - 1, cap: 0, trait: [], fog: false, reserve: 0,
-    hp: kind === 'boss' ? T.bossHealth : kind === 'underboss' ? T.underbossHealth : T.normalHealth,
+    hp: (kind === 'boss' ? T.bossHealth : kind === 'underboss' ? T.underbossHealth[part]! : T.normalHealth[part]!) + up,
     first: r.chance(0.5) ? 0 : 1, seed: 0,
   };
-  if (d >= 7) plan.hp += T.hardCrownsHealth;
 
   if (kind === 'boss') {
-    const boss = BOSSES.find((b) => b.id === run.bosses[part])!;
+    const boss = BOSSES.find((b) => b.id === run.boss)!;
     plan.who = boss.id;
-    plan.fog = boss.fog || d >= 5;
+    plan.fog = boss.fog;
     plan.trait = [boss.id];
-    if (d >= 9) {
-      const bad = (id: string): boolean =>
-        id === boss.id || id === 'mirror' || (boss.id === 'twins' && id === 'puppet') || (boss.id === 'puppet' && id === 'twins');
-      plan.trait.push(r.pick(BOSSES.filter((b) => !bad(b.id))).id);
-    }
     if (plan.trait.includes('beggar')) {
       const points = Math.round(units.reduce((n, t) => n + VAL[t], 0));
       const room = Math.min(T.beggarRows * run.N, T.armyByBoard[run.N]! - 1 + run.N);
@@ -138,14 +132,13 @@ export function planFoe(run: Run): FoePlan {
       units = new Array<PT>(pawns).fill('p');
     }
   } else if (kind === 'underboss') {
-    const ub = UNDERBOSSES.find((b) => b.id === run.unders[run.underAt(battle)])!;
+    const ub = UNDERBOSSES.find((b) => b.id === run.unders[part])!;
     plan.who = ub.id;
-    plan.fog = ub.fog || d >= 5;
+    plan.fog = ub.fog;
     plan.mods = [ub.card];
     // Make sure his signature card has the pieces it needs.
     units = fitNeed(CARD[ub.card]!.need, units);
   }
-  if (d >= 1 && battle <= 5) units = [...units, 'p', 'p'];
   units = units.slice(0, Math.max(1, 3 * run.N - 3));
   plan.units = units;
 
@@ -155,11 +148,15 @@ export function planFoe(run: Run): FoePlan {
     if (pool.length) plan.mods.push(r.pick(pool).id);
   };
   if (kind === 'normal') {
-    if (battle >= T.normalEasyFrom && r.f() * 100 < T.normalEasyChance) add('easy');
+    const tw = run.twist[battle];
+    if (tw === 'fog') plan.fog = true;
+    else if (tw) {
+      plan.mods.push(tw);
+      plan.units = units = fitNeed(CARD[tw]!.need, units);
+    }
   } else {
     // Fill the whole queue now. How much of it he uses depends on the cards the player has active.
-    plan.cap = T.modCap[part]! + (d >= 6 ? 1 : 0);
-    if (d >= 6) plan.roll = 1;
+    plan.cap = T.modCap[part]! + Math.floor((run.leg - 1) / T.runsPerMod);
     if (plan.trait.includes('mirror')) {
       const last = run.lastElite;
       if (last && CARD[last]!.boss && CARD_OK(last, ['k', ...units], true)) plan.mods.push(last);
@@ -167,8 +164,7 @@ export function planFoe(run: Run): FoePlan {
     if (kind === 'boss' && !plan.mods.length) add('elite');
     while (plan.mods.length < plan.cap) {
       const before = plan.mods.length;
-      if (kind === 'boss') add(r.f() * 100 < T.bossElite[part]! ? 'elite' : 'medium');
-      else add(d >= 6 && r.chance(0.3) ? 'elite' : 'medium');
+      add(r.f() * 100 < T.bossElite[part]! ? 'elite' : 'medium');
       if (plan.mods.length === before) break;
     }
   }
@@ -439,7 +435,7 @@ function assemble(
   const fx0: Record<string, number> = {};
   const fx1: Record<string, number> = {};
   for (const id of mine) fx0[id] = 1;
-  if (run.buff && !(run.buff === 'b20' && run.unbreakableUsed)) fx0[run.buff] = 1;
+  for (const b of run.buffs) if (!(b === 'b20' && run.unbreakableUsed)) fx0[b] = 1;
   for (const id of plan.mods) fx1[id] = 1;
   const kinds = new Set(field.map((p) => p.t));
   if (kinds.size < 6) delete fx0.x50;

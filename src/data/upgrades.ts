@@ -54,7 +54,7 @@ export const UPGRADES: Record<PT, Upgrade[]> = {
     u('lightfeet', 'Light Feet', 'Can move 2 squares, once per battle.'),
     u('brave', 'Brave Face', 'The first check against him each battle deals 1 less damage.'),
     u('handson', 'Hands-On', 'His own captures deal 1 damage to the enemy king.'),
-    u('rest', 'Good Rest', 'Heals 1 more after each special boss.'),
+    u('rest', 'Good Rest', 'Heals 1 more after each underboss.'),
   ],
 };
 export const UP: Readonly<Record<string, Upgrade>> = Object.fromEntries(Object.values(UPGRADES).flat().map((x) => [x.id, x]));

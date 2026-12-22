@@ -5,16 +5,17 @@ import type { Tier } from './cards';
 export const T = {
   // Health
   playerHealth: 10,
-  thinSkinHealth: 8,
-  normalHealth: 10,
-  underbossHealth: 12,
+  /** By fifth of the route. Normal battles are meant to be quick. */
+  normalHealth: [5, 6, 7, 8, 8],
+  underbossHealth: [8, 9, 10, 12],
   bossHealth: 15,
-  hardCrownsHealth: 3,
-  /** Healing after each special boss (S3). */
+  /** Enemy kings gain 1 health every this many runs. */
+  runsPerHealth: 3,
+  /** Healing after each underboss. */
   bossHeal: 3,
 
   // Money
-  pay: { normal: 5, underboss: 5, boss: 10 },
+  pay: { normal: 5, underboss: 10, boss: 10 },
   /** The most money that carries over after a won run. */
   carryMoney: 10,
   piecePrice: { p: 3, n: 8, b: 8, r: 13, q: 25, k: 0 } as Record<PT, number>,
@@ -24,14 +25,26 @@ export const T = {
   refresh: 2,
 
   // Limits
-  hand: 8,
-  handCollector: 12,
+  /** Cards in total, in use or not. */
+  hand: 7,
+  handCollector: 10,
+  /** What you get for selling a card, as a share of its price. */
+  sellShare: 0.5,
   slots: 5,
   slotsShowman: 6,
-  armyByBoard: { 8: 16, 10: 20, 12: 24 } as Record<number, number>,
+  armyByBoard: { 8: 16, 10: 16 } as Record<number, number>,
   /** Pieces kept after 1, 2, 3... wins in a row, counting the king. */
   keep: [6, 8, 10, 12, 14, 16],
   lastBattle: 25,
+  /** Runs in the whole game. The Last King waits at the end of the last one. */
+  runs: 10,
+  /** The first run played on the 10 by 10 board. */
+  bigBoardFrom: 8,
+  /** Chance that a card keeps the final boss unknown. */
+  unknownBoss: 5,
+  /** From run 2: chance that a normal battle has fog, or an enemy card. */
+  twistFog: 18,
+  twistCard: 32,
 
   // Matching the enemy to your army
   /** One fewer, the same, one more (S1). */
@@ -45,24 +58,21 @@ export const T = {
   // Modifiers for bosses and underbosses
   modOdds: [25, 50, 25],
   modCap: [1, 2, 3, 4, 5],
-  /** Chance that each modifier of the 1st to 5th special boss is elite, after the first one. */
-  bossElite: [30, 40, 50, 60, 70],
-  /** Chance that a normal enemy later in the run has one easy card. */
-  normalEasyFrom: 11,
-  normalEasyChance: 35,
+  /** The cap goes up by 1 every this many runs. */
+  runsPerMod: 4,
+  /** Chance that each extra modifier is elite, by fifth of the route. */
+  bossElite: [0, 10, 20, 30, 60],
   beggarRows: 2,
   beggarExtraHealth: 5,
 
   // Shop
-  cardSlots: 3,
-  cardSlotsLate: 4,
-  cardSlotsLateFrom: 11,
-  cardSlotsMax: 5,
+  cardSlots: 5,
+  cardSlotsMax: 6,
   pieceSlots: 2,
   /** [last battle this applies to, easy, medium, elite] */
   shopTiers: [[4, 75, 22, 3], [10, 55, 35, 10], [14, 40, 42, 18], [20, 28, 45, 27], [24, 20, 45, 35]] as const,
   freeTiers: [[11, 90, 10, 0], [25, 0, 85, 15]] as const,
-  freeChoices: 3,
+  freeChoices: 4,
   neverSeen: 3,
   seenThisRun: 0.5,
   eliteGuarantee: 3,
@@ -71,7 +81,6 @@ export const T = {
   gambleOdds: [62, 20, 8, 3, 2, 1, 1, 1, 1, 1],
   fourUpgrades: 40,
   buffChoices: 3,
-  freshBuff: 2,
 
   /** How far ahead the enemy thinks, and how often it slips, by part of the route. */
   ai: [
@@ -84,7 +93,7 @@ export const T = {
 };
 
 export type BattleKind = 'normal' | 'underboss' | 'boss';
-export const kindOf = (battle: number): BattleKind => (battle % 5 === 0 ? 'boss' : battle % 5 === 2 || battle % 5 === 4 ? 'underboss' : 'normal');
+export const kindOf = (battle: number): BattleKind => (battle === T.lastBattle ? 'boss' : battle % 5 === 0 ? 'underboss' : 'normal');
 /** Which fifth of the route, 0 to 4. */
 export const partOf = (battle: number): number => Math.min(4, Math.floor((battle - 1) / 5));
 export const row = <R extends readonly number[]>(table: readonly R[], battle: number): R =>
@@ -95,10 +104,15 @@ export const TIERS: readonly Tier[] = ['easy', 'medium', 'elite'];
 
 export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: string }[] = [
   { id: 'start', name: 'The First Four', pieces: ['k', 'p', 'p', 'n'], how: 'Yours from the start' },
-  { id: 'bishop', name: 'The Pilgrims', pieces: ['k', 'p', 'p', 'b'], how: 'Beat your first special boss' },
+  { id: 'bishop', name: 'The Pilgrims', pieces: ['k', 'p', 'p', 'b'], how: 'Beat your first underboss' },
   { id: 'knights', name: 'The Riders', pieces: ['k', 'p', 'n', 'n'], how: 'Win a battle by checkmate in under 10 moves' },
   { id: 'bishops', name: 'The Choir', pieces: ['k', 'p', 'b', 'b'], how: 'Win a battle by health alone' },
-  { id: 'rook', name: 'The Watch', pieces: ['k', 'p', 'p', 'r'], how: 'Win a full run' },
+  { id: 'rook', name: 'The Watch', pieces: ['k', 'p', 'p', 'r'], how: 'Beat a final boss' },
   { id: 'pawns', name: 'The Levy', pieces: ['k', 'p', 'p', 'p', 'p', 'p'], how: 'Win two runs in a row' },
 ];
-export const BARE_ARMY: PT[] = ['k', 'p', 'p'];
+/** How well the enemy plays: `part` is the fifth of the route, `leg` the run, 1 to 10. Squire enemies slip more. */
+export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number } {
+  const at = Math.min(T.ai.length - 1, part + Math.floor((leg - 1) / 3));
+  const l = T.ai[at]!;
+  return diff === 0 ? { ...l, noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.12 } : l;
+}

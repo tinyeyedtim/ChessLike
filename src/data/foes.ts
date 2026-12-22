@@ -66,7 +66,7 @@ export const BUFFS: readonly Buff[] = [
   bf(8, 'Deep Pockets', 'Start the run with $15.'),
   bf(9, 'Golden Crown', 'Earn $2 extra for every win.'),
   bf(10, 'Merchant Prince', 'Everything in the shop costs $1 less.'),
-  bf(11, 'Collector', 'Hold up to 12 cards.'),
+  bf(11, 'Collector', 'Hold up to 3 more cards.'),
   bf(12, 'Showman', 'Have up to 6 cards active at once.'),
   bf(13, 'Recruiter', 'One free pawn in every shop.'),
   bf(14, 'Veteran Army', 'Every piece you start the run with has a random upgrade.'),
@@ -78,7 +78,7 @@ export const BUFFS: readonly Buff[] = [
   bf(20, 'Unbreakable', 'Once per run, survive losing your last health with 1 left.'),
   bf(21, 'Marching Band', 'Your pawns can always move 2 squares while in your half.'),
   bf(22, 'Open Gates', 'You can castle at any time, even through check.'),
-  bf(23, 'Trophy Hunter', 'Special bosses give you a choice of 3 pieces.'),
+  bf(23, 'Trophy Hunter', 'Underbosses give you a choice of 3 pieces.'),
   bf(24, 'Card Shark', 'Start the run with 2 random medium cards.'),
   bf(25, 'Royal Blood', 'Your king can move like a knight, once per battle.'),
 ];
@@ -88,16 +88,7 @@ export interface Difficulty {
   name: string;
   text: string;
 }
-/** These stack: each one includes every change above it. */
 export const DIFFICULTIES: readonly Difficulty[] = [
-  { name: 'Normal', text: 'You start with a king, two pawns and a knight.' },
-  { name: 'Outnumbered', text: 'In battles 1 to 5, the enemy gets 2 extra pawns.' },
-  { name: 'Bare Bones', text: 'A new streak starts with just a king and two pawns. During a streak, you keep one piece fewer between runs.' },
-  { name: 'Thin Skin', text: 'Your king has 8 maximum health instead of 10.' },
-  { name: 'Empty Pockets', text: 'Cards, pieces and med kits cost $1 more.' },
-  { name: 'Thick Fog', text: 'Every underboss and special boss uses Fog of War.' },
-  { name: 'Loaded Dice', text: 'Underbosses and special bosses always have one modifier more than you, and underbosses can draw elite cards.' },
-  { name: 'Hard Crowns', text: 'All enemy kings have 3 more health.' },
-  { name: 'Heavy Losses', text: 'If three or more of your pieces were captured, two are at stake instead of one.' },
-  { name: 'The Long Night', text: "Every special boss also has a second boss's trait." },
+  { name: 'Squire', text: 'The enemy makes more mistakes. If you lose, you start the same run again with what you brought into it.' },
+  { name: 'King', text: 'The real game. Lose once and you go back to the first run. Only here can you win the gold crown.' },
 ];

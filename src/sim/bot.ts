@@ -1,6 +1,6 @@
 /** A computer player for whole runs. Used for testing and balance, never in the game itself. */
 import { CARD, CARDS, PRICE } from '../data/cards';
-import { T, partOf } from '../data/tuning';
+import { aiLevel, partOf } from '../data/tuning';
 import { choose, type Level } from '../engine/ai';
 import { problems } from '../engine/check';
 import { VAL } from '../engine/moves';
@@ -8,7 +8,7 @@ import { play } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
 import {
-  advance, armyLimit, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, handLimit, keepLimit, kitPrice, maxHp,
+  advance, armyLimit, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, cardCount, cardsFull, handLimit, keepLimit, kitPrice, maxHp,
   newRun, openSetup, piecePrice, playCard, saveCost, settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeUpgrade,
   whyNot, type Meta, type Run,
 } from '../run/run';
@@ -23,9 +23,9 @@ export interface BotOptions {
 }
 export class Broken extends Error {}
 
-export function playBattle(s0: State, o: BotOptions, battle: number, r: Rng): State {
+export function playBattle(s0: State, o: BotOptions, battle: number, r: Rng, leg = 1, diff = 1): State {
   let s = s0;
-  const foe = o.enemy ? o.enemy(battle) : { ...T.ai[partOf(battle)]!, ms: 1e9 };
+  const foe = o.enemy ? o.enemy(battle) : { ...aiLevel(partOf(battle), leg, diff), ms: 1e9 };
   let steps = 0;
   const cap = o.maxTurns ?? 1200;
   while (!s.over) {
@@ -63,10 +63,10 @@ export interface RunResult {
 }
 
 /** Plays a run from start to finish and returns what happened. */
-export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 0): { run: Run; res: RunResult } {
+export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run: Run; res: RunResult } {
   const r = new Rng(seed ^ 0x5bd1e995);
   const keep = meta.carry
-    ? meta.carry.army.filter((u) => u.t !== 'k').sort((a, b) => VAL[b.t] + b.ups.length - VAL[a.t] - a.ups.length).slice(0, keepLimit(meta, diff) - 1).map((u) => u.id)
+    ? meta.carry.army.filter((u) => u.t !== 'k').sort((a, b) => VAL[b.t] + b.ups.length - VAL[a.t] - a.ups.length).slice(0, keepLimit(meta) - 1).map((u) => u.id)
     : undefined;
   const offer = buffOffer(meta, r);
   const run = newRun(meta, { diff, army: r.pick(meta.armies), keep, buff: offer.length ? r.pick(offer) : null, seed });
@@ -87,7 +87,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 0): { run
           if (id === 'e5' || id === 'm8' || whyNot(run, i, 'setup')) continue;
           // Save short cards for bosses when the hand has room.
           const c = CARD[id]!;
-          if (typeof c.last === 'number' && c.last === 1 && run.foe!.kind === 'normal' && run.hand.length < handLimit(run) - 1) continue;
+          if (typeof c.last === 'number' && c.last === 1 && run.foe!.kind === 'normal' && cardCount(run) < handLimit(run) - 1) continue;
           playCard(run, meta, i);
           res.used.push(id);
           i = Math.min(i, run.hand.length);
@@ -97,7 +97,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 0): { run
       }
       case 'battle': {
         const who = run.foe!.who || 'normal';
-        const end = playBattle(run.state!, o, run.battle, r);
+        const end = playBattle(run.state!, o, run.battle, r, run.leg, run.diff);
         run.state = end;
         res.turns.push(end.tn[0]);
         endBattle(run, meta);
@@ -141,7 +141,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 0): { run
         const list = run.reward!.freeCards;
         res.offered.push(...list);
         const best = list.slice().sort((a, b) => cardValue(run, b) - cardValue(run, a))[0] ?? null;
-        takeFreeCard(run, meta, run.hand.length < handLimit(run) ? best : null);
+        takeFreeCard(run, meta, !cardsFull(run) ? best : null);
         break;
       }
       case 'shop': {

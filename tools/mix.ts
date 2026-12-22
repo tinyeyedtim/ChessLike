@@ -20,17 +20,22 @@ export function mix(k: number, sets?: (i: number) => string[] | null): void {
       const r = new Rng(seed);
       const cards = sets ? sets(i) : r.shuffle(list).slice(0, 5).map((c) => c.id);
       if (!cards) break;
-      const diff = sets ? 0 : r.int(10);
-      const run = newRun(newMeta(), { diff, army: 'start', buff: sets ? null : r.pick(BUFFS).id, seed });
+      const diff = 1;
+      const run = newRun(newMeta(), { diff, army: 'start', buff: null, seed });
+      if (!sets) {
+        run.leg = 1 + r.int(10);
+        run.buffs = r.shuffle(BUFFS.map((b) => b.id)).slice(0, r.int(10));
+      }
       const size = 3 + r.int(13);
       const ts = r.shuffle(['p', 'n', 'b', 'r', 'q', 'p', 'p', 'n', 'b', 'r', 'p', 'p', 'p', 'p', 'p'] as PT[]).slice(0, size);
       run.army = (['k', ...ts] as PT[]).map((t, j) => ({ id: j + 1, t, ups: r.chance(0.5) ? r.shuffle(UPGRADES[t].map((u) => u.id)).slice(0, 1 + r.int(3)) : [] }));
       run.nid = 100;
       run.hp = maxHp(run);
-      run.N = r.chance(0.1) ? 10 : r.chance(0.05) ? 12 : 8;
+      run.N = run.leg >= 8 ? 10 : 8;
       run.battle = 1 + r.int(25);
-      if (r.chance(0.6)) run.battle = 5 * (1 + r.int(5));
-      run.bosses = [...r.shuffle(BOSSES.slice(0, 9).map((b) => b.id)).slice(0, 4), 'mirror'];
+      if (r.chance(0.4)) run.battle = 25;
+      else if (r.chance(0.4)) run.battle = 5 * (1 + r.int(4));
+      run.boss = r.pick(BOSSES).id;
       const mine = !sets || i % 2 === 0;
       try {
         openSetup(run);
@@ -47,7 +52,7 @@ export function mix(k: number, sets?: (i: number) => string[] | null): void {
         n++;
         if (sets) appendFileSync(`.tools/mix-${k}.jsonl`, JSON.stringify([cards, mine, how.win, how.how, turns]) + '\n');
       } catch (e) {
-        appendFileSync('.tools/mix-errors.txt', `${seed} ${cards} foe=${run.foe?.who}/${run.foe?.trait} mods=${run.foe?.mods} buff=${run.buff} N=${run.N} ${e instanceof Error ? e.stack!.split('\n').slice(0, 4).join(' | ') : e}\n`);
+        appendFileSync('.tools/mix-errors.txt', `${seed} ${cards} foe=${run.foe?.who}/${run.foe?.trait} mods=${run.foe?.mods} buffs=${run.buffs} N=${run.N} ${e instanceof Error ? e.stack!.split('\n').slice(0, 4).join(' | ') : e}\n`);
       }
     }
     appendFileSync(".tools/mix-counts.txt", `${k} ${n}\n`);
