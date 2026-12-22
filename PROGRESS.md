@@ -12,8 +12,10 @@ Last updated: 2026-12-22
 
 ## Next
 
-- More clutter on the gray desks. Then boss kings, merchant, margin creatures, boards, card frames and card pictures.
-- Write the final art into `public/art`, then build the playable battle screen, then the computer and phone tests.
+1. Change the rules code to the new structure at the end of DECISIONS.md: route, 10-run journey, losing, added-up buffs, two difficulties, 7-card limit with half-price selling, trading in, boards, choices, chess set unlocks, card wording. Update the tests.
+2. Playable screens in `src/ui`. Page, saving, sound and living background are written but untested. Still to write: board, battle, menus, color picker.
+3. Computer test and phone test.
+4. Remaining art: merchant, margin creatures, card frames and pictures, icons, more desk clutter.
 
 ## Known problems
 

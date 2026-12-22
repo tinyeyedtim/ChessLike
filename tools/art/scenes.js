@@ -35,7 +35,31 @@ function under(a, k) {
 }
 // ------------------------------------------------ Special bosses: rich painted worlds
 export const BOSS = {
-  blind(a) { const S = spots(a), { w: W, h: H } = a; sky(a, H, '#1d1746', '#4c3f92', '#a184c4', '#e8b987'); for (let i = 0; i < 90; i++) a.shape(oval(a.r() * W, a.r() * H * 0.5, 1.5 + a.r() * 3), '#ffeec0', { ink: 0 }); put(a, S, 'TR', 0.5, 0.35, 'moon', 1.3); rays(a, W * 0.86, H * 0.18, W * 0.9, 12, '#d9c6ff', 0.2, 1.4, 3.6); peaks(a, H * 0.62, '#54478e', H * 0.34, 6); hills(a, H * 0.68, '#3f3a78', 70, 5); for (const [z, x] of [['L', 0.25], ['L', 0.75], ['R', 0.25], ['R', 0.75]]) put(a, S, z, x, 0.72, 'pillar', 1.15, (a.r() - 0.5) * 0.12, { color: '#9486c0' }); hills(a, H * 0.86, '#2c2860', 40, 9); for (const z of ['L', 'R']) { for (let i = 0; i < 3; i++) eye(a, ...S[z](0.2 + i * 0.3, 0.94 - (i % 2) * 0.08), 26, true); put(a, S, z, 0.5, 0.99, 'candle', 1.2); } eye(a, ...S.TL(0.45, 0.4), 74, true); },
+  blind(a) {
+    // A ruined temple city at night, where everything has its eyes shut.
+    const S = spots(a), { w: W, h: H } = a, tall = S.tall, k = S.s, g = H * 0.7;
+    sky(a, H, '#140f38', '#33286f', '#7a58ab', '#d08fa6', '#f0bf86'); swirls(a, H * 0.4);
+    for (let i = 0; i < 150; i++) a.shape(oval(a.r() * W, a.r() * H * 0.5, 1 + a.r() * a.r() * 4), i % 5 ? '#fff0c8' : '#cdb8ff', { ink: 0 });
+    for (const [x, y, s] of tall ? [[0.3, 0.12, 0.8], [0.62, 0.22, 0.7]] : [[0.31, 0.1, 1], [0.62, 0.13, 1.1], [0.1, 0.42, 0.8]]) stars(a, W * x, H * y, k * s);
+    const mx = W * (tall ? 0.8 : 0.875), my = H * (tall ? 0.09 : 0.17), R = k * 62;
+    a.glow(mx, my, R * 4.6, '#ffe2a6', 0.55); for (let i = 0; i < 24; i++) { const t = i * 0.2618; a.shape(`M${mx + Math.cos(t - 0.06) * R * 1.12},${my + Math.sin(t - 0.06) * R * 1.12}L${mx + Math.cos(t) * R * (i % 2 ? 1.5 : 1.32)},${my + Math.sin(t) * R * (i % 2 ? 1.5 : 1.32)}L${mx + Math.cos(t + 0.06) * R * 1.12},${my + Math.sin(t + 0.06) * R * 1.12}Z`, '#e8b85a', { ink: 1.8 }); }
+    a.shape(oval(mx, my, R), a.rad(mx - R * 0.3, my - R * 0.3, R * 1.5, '#fff7dc', '#eccf92', '#b98a52'), { ink: 3.4 }); eye(a, mx, my, R * 0.42, true);
+    rays(a, mx, my, W * 0.9, 12, '#e2c8ff', 0.2, 1.5, 3.6);
+    // Pyramids, far to near
+    for (const [x, w, c] of tall ? [[0.5, 0.2, '#6a589f'], [0.12, 0.3, '#65529b'], [0.86, 0.34, '#5f4c97']] : [[0.36, 0.1, '#7663ab'], [0.66, 0.11, '#7663ab'], [0.5, 0.16, '#6b589f'], [0.22, 0.17, '#604d98'], [0.8, 0.18, '#604d98']]) pyramid(a, W * x, g + 6, W * w, c, false);
+    hills(a, g, '#4c4085', 18, 5);
+    pyramid(a, W * (tall ? 0.2 : 0.1), g + H * 0.045, W * (tall ? 0.29 : 0.145), '#7b63ad', true); pyramid(a, W * (tall ? 0.82 : 0.9), g + H * 0.045, W * (tall ? 0.31 : 0.15), '#7b63ad', true);
+    // Paved court
+    const y0 = g + H * 0.035; a.shape(box(-5, y0, W + 10, H), a.lin(0, y0, 0, H, '#7f6aa8', '#4a3d7c', '#211b49'), { ink: 3.4 });
+    for (let i = 1; i < 8; i++) { const y = y0 + (H - y0) * (i / 8) ** 1.5; a.stroke(`M0,${y}H${W}`, 2); const n = 14; for (let j = 0; j <= n; j++) { const f = (j + (i % 2) * 0.5) / n - 0.5, y2 = y0 + (H - y0) * ((i + 1) / 8) ** 1.5; a.stroke(`M${W / 2 + f * W * (1 + i * 0.12)},${y}L${W / 2 + f * W * (1.12 + i * 0.12)},${y2}`, 1.7); } }
+    for (let i = 0; i < 40; i++) { const x = a.r() * W, y = y0 + a.r() * (H - y0); a.stroke(`M${x},${y}l${8 + a.r() * 16},${a.r() * 8 - 4}l${a.r() * 8},${8}`, 1.4); }
+    const P = (z, x, y, s, f, r = 0) => { const [X] = S[z](x, 0); a.at(X, y0 + (H - y0) * y, k * s, r, () => f(a)); };
+    P('L', 0.08, 0.2, 0.95, ruin); P('R', 0.92, 0.2, 0.95, ruin); P('L', 0.93, 0.2, 0.85, obelisk); P('R', 0.07, 0.2, 0.85, obelisk);
+    P('L', 0.5, 0.42, 1.02, blindfold); P('R', 0.5, 0.42, 1.02, blindfold);
+    P('L', 0.26, 0.62, 0.85, brazier); P('R', 0.74, 0.62, 0.85, brazier); P('L', 0.08, 0.86, 0.9, prop.pot); P('R', 0.93, 0.86, 0.9, prop.pot);
+    P('L', 0.76, 0.86, 0.72, fallen, 0.05); P('R', 0.24, 0.86, 0.72, fallen, -0.05); P('L', 0.42, 0.97, 0.8, prop.skull, -0.15); P('R', 0.6, 0.97, 0.75, (q) => prop.scroll(q), 0.1);
+    for (let i = 0; i < 9; i++) moth(a, W * a.r(), H * (0.3 + a.r() * 0.36), k * (0.16 + a.r() * 0.16), '#e7c98a', a.r() - 0.5);
+  },
   tide(a) {
     // A flooded torture chamber under the castle.
     const S = spots(a), { w: W, h: H } = a, tall = S.tall, fl = H * 0.84;
@@ -60,6 +84,38 @@ export const BOSS = {
   mirror(a) { const S = spots(a), { w: W, h: H } = a; sky(a, H, '#0e0b26', '#2a2f74', '#5a4a9a', '#e0a24a'); for (let i = 0; i < 140; i++) a.shape(oval(a.r() * W, a.r() * H * 0.7, 1 + a.r() * 3.4), '#fff2c8', { ink: 0 }); for (const [z, x, y, r, c] of [['TL', 0.35, 0.4, 70, '#7f93d9'], ['TR', 0.6, 0.35, 92, '#e2a94c'], ['TR', 0.15, 0.75, 30, '#c46f9d'], ['TL', 0.85, 0.8, 26, '#6fc0b8']]) { const [X, Y] = S[z](x, y), R = r * S.s * 0.7; a.shape(oval(X, Y, R), a.rad(X - R * 0.4, Y - R * 0.4, R * 1.6, light(c, 0.6), c, dark(c, 0.7)), { ink: 3.4 }); a.stroke(`M${X - R},${Y + R * 0.15}q${R},${R * 0.35} ${2 * R},0M${X - R * 0.9},${Y - R * 0.3}q${R},${R * 0.3} ${1.8 * R},0`, 2); a.glow(X, Y, R * 2, c, 0.3); } rays(a, W / 2, H * 0.62, W * 0.7, 26, '#ffd27a', 0.2, 3.2, 6.2); hills(a, H * 0.66, '#28285e', 50, 5); for (const [z, x, s] of [['L', 0.15, 1.4], ['L', 0.55, 1.1], ['R', 0.45, 1.1], ['R', 0.85, 1.4]]) { const [X] = S[z](x, 0); a.at(X, H * 0.865, S.s * s, () => spire(a)); } for (let i = 0; i < 9; i++) { const y = H * (0.86 + i * 0.018); a.shape(box(-5, y, W + 10, H * 0.03), i % 2 ? '#1c1a3f' : '#c9983f', { ink: 2 }); } },
 };
 function eye(a, x, y, r, shut) { a.shape(`M${x - r * 1.6},${y}Q${x},${y - r * 1.5} ${x + r * 1.6},${y}Q${x},${y + r * 1.5} ${x - r * 1.6},${y}Z`, a.lin(0, y - r, 0, y + r, '#f3dfae', '#c79a5a'), { ink: 3 }); if (shut) { a.stroke(`M${x - r * 1.6},${y}Q${x},${y + r * 1.1} ${x + r * 1.6},${y}`, 4); for (let i = -3; i <= 3; i++) a.stroke(`M${x + i * r * 0.4},${y + r * (0.55 - Math.abs(i) * 0.11)}l${i * 3},${r * 0.45}`, 3); } }
+/** A pyramid of real blocks: a lit face, a shaded face, and on near ones a glowing doorway under a closed eye. */
+function pyramid(a, x, y, w, c, near) {
+  const h = w * 1.12, ax = x + w * 0.14, L = `M${x - w},${y}L${ax},${y - h}L${x + w * 0.34},${y}Z`, R = `M${ax},${y - h}L${x + w},${y}H${x + w * 0.34}Z`, n = near ? 13 : 9;
+  a.shape(L, a.lin(x - w, 0, x + w * 0.3, 0, light(c, 0.12), light(c, 0.42)), { ink: near ? 3.6 : 2.6 }); a.shape(R, a.lin(0, y - h, 0, y, dark(c, 0.2), dark(c, 0.55)), { ink: near ? 3.6 : 2.6 });
+  for (let i = 1; i < n; i++) {
+    const f = i / n, yy = y - h + h * f, x0 = ax + (x - w - ax) * f, xm = ax + (x + w * 0.34 - ax) * f, x1 = ax + (x + w - ax) * f, f2 = Math.min(1, (i + 1) / n), dy = h * (f2 - f), lw = near ? 1.9 : 1.2;
+    a.stroke(`M${x0},${yy}H${xm}L${x1},${yy}`, lw); const m = Math.max(1, Math.round(i * 0.8));
+    for (let j = 0; j < m; j++) { const q = (j + 0.3 + a.r() * 0.5) / m; a.stroke(`M${x0 + (xm - x0) * q},${yy}l${a.r() * 2},${dy}`, lw); if (j % 2) a.stroke(`M${xm + (x1 - xm) * q},${yy}l1,${dy}`, lw); if (near && a.r() < 0.3) a.shape(`M${x0 + (xm - x0) * q},${yy}h${w * 0.07}v${dy}h${-w * 0.07}Z`, a.r() < 0.5 ? light(c, 0.5) : dark(c, 0.15), { ink: lw, a: 0.7 }); }
+  }
+  const t = 0.17, cap = `M${ax + (x - w - ax) * t},${y - h + h * t}L${ax},${y - h}L${ax + (x + w - ax) * t},${y - h + h * t}Z`; a.shape(cap, a.lin(ax - w * 0.2, 0, ax + w * 0.2, 0, '#fff0b8', '#e2ab45', '#8a5a1c'), { ink: near ? 3 : 2 }); a.glow(ax, y - h, w * 0.4, '#ffd98a', near ? 0.45 : 0.25);
+  if (!near) return;
+  const dx = x - w * 0.14, dw = w * 0.1, dh = w * 0.27; a.glow(dx, y - dh * 0.5, w * 0.5, '#ffb95c', 0.55);
+  a.shape(`M${dx - dw * 1.7},${y}L${dx - dw * 1.35},${y - dh * 1.25}H${dx + dw * 1.35}L${dx + dw * 1.7},${y}Z`, light(c, 0.5), { ink: 3 }); a.shape(`M${dx - dw},${y}L${dx - dw * 0.8},${y - dh}H${dx + dw * 0.8}L${dx + dw},${y}Z`, a.lin(0, y - dh, 0, y, '#7a3f2a', '#ffc766'), { ink: 2.6 });
+  eye(a, dx + w * 0.02, y - dh * 1.72, w * 0.062, true); for (let i = 0; i < 3; i++) a.shape(box(dx - dw * (1.9 + i * 0.35), y + i * 7 - 3, dw * (3.8 + i * 0.7), 8), light(c, 0.4 - i * 0.1), { ink: 2.2 });
+}
+function obelisk(a) {
+  a.shape(box(-30, -16, 60, 16), '#8f7dbd', { ink: 3 }); a.shape('M-19,-16L-13,-196H13L19,-16Z', a.lin(-19, 0, 19, 0, '#c3b0e2', '#8873b8', '#43356f'), { ink: 3.2 }); a.shape('M-13,-196L0,-222L13,-196Z', a.lin(-13, 0, 13, 0, '#fff0b8', '#c98f2f'), { ink: 2.8 });
+  for (const [y, d] of [[-172, 'M-6,0h12M0,-6v12'], [-146, 'M-7,4l7,-10l7,10Z'], [-94, 'M-7,-3q3,-5 7,0t7,0M-7,5q3,-5 7,0t7,0'], [-70, 'M-6,-6h12v12h-12Z'], [-44, 'M0,-7v14M-6,-2q6,-8 12,0']]) a.at(0, y, 1, () => a.stroke(d, 2.2, '#2a1f52')); eye(a, 0, -120, 7, true);
+}
+function ruin(a) { for (const [x, h] of [[-46, 176], [46, 176], [0, 118]]) { a.at(x, 0, 1, () => { prop.pillar(a, { color: '#9a87c4', h }); if (h < 150) a.shape(`M-20,${-h}l6,-13l9,8l8,-12l7,9l8,8Z`, '#8472b2', { ink: 2.6 }); for (let i = 1; i < 4; i++) a.stroke(`M-18,${-h * i * 0.25}q18,6 36,0`, 2); }); } a.shape('M-84,-198H84V-176H-84Z', a.lin(0, -198, 0, -176, '#c7b5e6', '#6f5ca0'), { ink: 3.2 }); a.shape('M-88,-198L0,-240L88,-198Z', a.lin(0, -240, 0, -198, '#bfaae2', '#7762ab'), { ink: 3.2 }); eye(a, 0, -213, 9, true); for (let x = -72; x < 76; x += 24) a.stroke(`M${x},-194v14m6,-14v14`, 2); a.stroke('M-56,-176q-4,30 4,52q-8,16 0,40M40,-176q8,24 0,46', 3.2, '#4d6a4c'); }
+/** A seated stone king with a cloth over his eyes. */
+function blindfold(a) {
+  const st = a.lin(-44, 0, 44, 0, '#d3c3ec', '#9a86c6', '#4b3c7a');
+  a.shape(box(-54, -20, 108, 20), '#7e6bb0', { ink: 3 }); a.stroke('M-48,-13h96M-48,-7h96', 1.6); a.shape('M-44,-20V-128H44V-20Z', a.lin(-44, 0, 44, 0, '#8d7abb', '#5d4c92', '#332860'), { ink: 3 });
+  a.shape('M-34,-20V-62Q-36,-116 -20,-124H20Q36,-116 34,-62V-20Z', st, { ink: 3 }); a.shape('M-30,-62h24v42h-24ZM6,-62h24v42h-24Z', st, { ink: 2.6 }); a.stroke('M-24,-104q24,16 48,0M-22,-94q22,14 44,0M0,-92V-64', 2); a.shape('M-40,-100h12v36h-12ZM28,-100h12v36h-12Z', st, { ink: 2.4 });
+  a.shape('M-20,-128Q-24,-166 0,-168Q24,-166 20,-128Q0,-116 -20,-128Z', a.rad(-6, -152, 34, '#e9dcf8', '#a792cf', '#5d4b8e'), { ink: 3 }); a.stroke('M0,-142l-4,9h7M-8,-126q8,4 16,0', 2);
+  a.shape('M-24,-154Q0,-144 24,-154V-142Q0,-132 -24,-142Z', '#e3b45a', { ink: 2.6 }); a.shape('M22,-152l22,8l-6,4l8,10l-24,-12Z', '#c8913a', { ink: 2.2 });
+  a.shape('M-22,-160L-28,-190L-12,-174L0,-196L12,-174L28,-190L22,-160Q0,-150 -22,-160Z', a.lin(-24, 0, 24, 0, '#fff0b0', '#dba23c', '#8a5a1c'), { ink: 2.8 }); a.stroke('M24,-88l8,14l-5,10M-14,-40l6,14', 1.8);
+}
+function fallen(a) { a.shape(oval(-62, -20, 11, 20), '#cbb9e8', { ink: 2.8 }); a.shape('M-62,-40H40l8,10l-9,8l10,10l-8,12H-62A11,20 0 0 0 -62,-40Z', a.lin(0, -40, 0, 0, '#c3b1e4', '#8b77bb', '#46386f'), { ink: 3 }); a.stroke('M-50,-30H36M-50,-20H34M-50,-10H38', 1.8); a.shape('M60,0l6,-16l16,-4l10,20Z', '#8b77bb', { ink: 2.6 }); }
+function stars(a, x, y, s) { const p = Array.from({ length: 6 }, (_, i) => [(i - 2.5) * 34, (a.r() - 0.5) * 80]); a.at(x, y, s, () => { a.stroke('M' + p.map((q) => q.join()).join('L'), 1.5, '#cdb8ffaa'); for (const [X, Y] of p) a.shape(`M${X},${Y - 9}L${X + 2.4},${Y - 2.4}L${X + 9},${Y}L${X + 2.4},${Y + 2.4}L${X},${Y + 9}L${X - 2.4},${Y + 2.4}L${X - 9},${Y}L${X - 2.4},${Y - 2.4}Z`, '#ffe9b0', { ink: 1.2 }); }); }
+function swirls(a, h) { const c = a.paint; c.save(); c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const x = a.w * ((i + a.r()) / 9), y = h * (0.15 + a.r() * 0.75), R = Math.min(a.w, a.h) * (0.05 + a.r() * 0.07); for (let j = 0; j < 5; j++) { c.globalAlpha = 0.28; c.strokeStyle = ['#b99be8', '#6f86dc', '#e2a6c8'][(i + j) % 3]; c.lineWidth = R * 0.12; c.beginPath(); for (let t = 0; t < 9; t += 0.25) { const r = R * (0.1 + t * 0.11) + j * R * 0.1, X = x + Math.cos(t + i) * r * 1.5, Y = y + Math.sin(t + i) * r * 0.7; c[t ? 'lineTo' : 'moveTo'](X, Y); } c.stroke(); } } c.restore(); }
 function barred(a, x, y, h) { const w = h * 0.3, d = `M${x - w},${y + h * 0.4}V${y - h * 0.15}Q${x - w},${y - h * 0.5} ${x},${y - h * 0.5}Q${x + w},${y - h * 0.5} ${x + w},${y - h * 0.15}V${y + h * 0.4}Z`; a.shape(d, a.lin(0, y - h * 0.5, 0, y + h * 0.4, '#d8fff0', '#6fd0c0', '#2a7f86'), { ink: 13, inkColor: '#1c2526' }); a.stroke(d, 5, '#7d9a95'); for (const k of [-0.5, 0, 0.5]) a.stroke(`M${x + k * w},${y - h * (0.5 - Math.abs(k) * 0.14)}V${y + h * 0.4}`, 9); for (const k of [-0.1, 0.15]) a.stroke(`M${x - w},${y + k * h}h${2 * w}`, 7); a.glow(x, y, h * 0.9, '#9ff5e0', 0.35); }
 function shackle(a) { a.shape(oval(0, 10, 13, 15), null, { ink: 7 }); a.shape(oval(0, 10, 13, 15), null, { ink: 2.6, inkColor: '#9aa4a6' }); a.shape(box(-5, -8, 10, 8), '#5f6a6d', { ink: 2.4 }); }
 function cage(a) { a.shape('M-34,0Q0,-46 34,0Z', '#4d4742', { ink: 3 }); a.at(0, 92, 0.62, () => prop.skull(a)); for (const x of [-34, -17, 0, 17, 34]) a.stroke(`M${x},0Q${x * 1.25},50 ${x},98`, 4.4); for (const y of [34, 66]) a.stroke(`M${-38},${y}q38,9 76,0`, 4); a.shape('M-38,96h76v10h-76Z', '#5a514a', { ink: 3 }); }

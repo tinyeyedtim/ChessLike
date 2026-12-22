@@ -121,8 +121,8 @@ export function cutout(img, edge = 6, color = '#efe6d0') {
   return c;
 }
 export const PIECE_FINISH = { brush: { sizes: [13, 7, 3.6], gap: 0.8, jitter: 15 }, hatch: { gap: 5.5, k: 0.75 }, gray: { lift: 0.05 }, wobble: 1.5, wobbleScale: 22 };
-export function piece(t, side, draw) {
-  const S = SETS[side], a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0));
+export function piece(t, side, draw, own) {
+  const S = own ?? SETS[side], a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0));
   a.ink = S.ink;
   (draw ?? PIECES[t])(a, S);
   const f = finish(a, { ...PIECE_FINISH, gray: { lift: side === 'dark' ? 0.02 : 0.1 } });

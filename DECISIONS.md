@@ -93,3 +93,24 @@ Add each as: date, decision, reason.
 - **2026-12-22, owner:** the sea background with fish and coral is removed completely. The Drowned King now fights in a castle torture chamber in the same drawing style. Claude kept shallow water on its floor because the owner liked the water and it fits his High Tide power. No fish or coral trees in any background.
 - **2026-12-22, owner:** the Winter King's ground is now an old frozen battlefield with skulls, bones, swords, shields and torn banners. The trees and ice crystals are gone.
 - **2026-12-22, owner:** the Last King's space scene has no floating mirror squares and no candles.
+- **2026-12-22, owner:** every special boss and underboss has his own matching chess set. The Blind King's scene was repainted with detailed pyramids.
+
+## The new game structure (owner, 2026-12-22)
+
+This replaces the old route, the 10 difficulties, the old difficulty target, the old card limits and the old bigger-board rule wherever they differ.
+
+- **The whole game is 10 runs of 25 battles.** Each run ends with one final boss at battle 25. Underbosses are at battles 5, 10, 15 and 20. The other 20 are normal battles.
+- **The nine other bosses come in a random order. The Last King is always the tenth,** and can only be reached by winning ten runs in a row. No shortcuts: the owner wants a real end game.
+- **You see the final boss from battle 1.** Each run has a 5% chance that a card keeps him unknown until battle 25.
+- **Losing (King difficulty) sends you back to boss 1.** You lose pieces, cards, money and added-up buffs. You keep the chess sets you have won.
+- **After a win you keep** your king and favorite pieces with their upgrades (6 pieces, then 8, 10, 12, 14 and 16, counting the king), your cards, up to $10, and your buffs. Buffs add up: one more for each final boss beaten.
+- **Beating a final boss wins his chess set** to use in later runs. Looks only, no power. A color picker sets cloth, trim and body colors. If the colors are too close to the enemy's, the game adds a bright outline.
+- **Boards:** 8 by 8 in runs 1 to 7, 10 by 10 in runs 8 to 10. Never more than 16 pieces a side. No 12 by 12. Reason: small squares on phones and slow battles.
+- **Cards:** at most 7 in total, in use or not, with up to 5 in play. When full you can sell one for half price, throw it away, or trade it in toward a new one.
+- **Fair armies:** the enemy has the same number of pieces, or one more or fewer. Total strength stays within 2 or 3 points, with a different mix.
+- **Normal battles should be quick,** with less enemy health early on. From run 2 some of them have fog or one enemy card.
+- **Final bosses feel strong but not overpowered.** Healing, bonus money and new pieces now come from underbosses. "Special boss" on cards must be changed to match.
+- **Skill over luck:** 4 free cards to choose from, 5 cards in every shop, the next few enemies shown on the map, no unwinnable armies, and no two shops in a row with nothing useful. Later enemies think further ahead and never cheat.
+- **Two difficulties replace the ten.** *Squire:* the enemy makes more mistakes, and losing restarts the same run with what you started it with. *King:* the real game, with the true ending and a gold crown.
+- **Targets for winning one run on King:** new player about 1 in 10, experienced about 5 in 10, master about 8 in 10. Early runs a little easier, late runs harder. On Squire an experienced player wins about 7 in 10. Tune with computer runs first, then the owner's own testing.
+
