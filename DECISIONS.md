@@ -89,3 +89,5 @@ Everything down to "Decisions made while building" was decided by the owner, or 
 ## Decisions made while building
 
 Add each as: date, decision, reason.
+
+- **2026-12-22, owner:** the sea background with fish and coral is removed completely. The Drowned King now fights in a castle torture chamber in the same drawing style. Claude kept shallow water on its floor because the owner liked the water and it fits his High Tide power. No fish or coral trees in any background.
