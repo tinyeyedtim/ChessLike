@@ -91,3 +91,5 @@ Everything down to "Decisions made while building" was decided by the owner, or 
 Add each as: date, decision, reason.
 
 - **2026-12-22, owner:** the sea background with fish and coral is removed completely. The Drowned King now fights in a castle torture chamber in the same drawing style. Claude kept shallow water on its floor because the owner liked the water and it fits his High Tide power. No fish or coral trees in any background.
+- **2026-12-22, owner:** the Winter King's ground is now an old frozen battlefield with skulls, bones, swords, shields and torn banners. The trees and ice crystals are gone.
+- **2026-12-22, owner:** the Last King's space scene has no floating mirror squares and no candles.

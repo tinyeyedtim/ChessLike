@@ -12,6 +12,10 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
+    "@fontsource/almendra": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/uncial-antiqua": "^5.3.1",
     "pixi.js": "^8.24.0"
   },
   "devDependencies": {
