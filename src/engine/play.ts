@@ -459,9 +459,10 @@ export function anyLegal(s: State): boolean {
 }
 
 /** For the AI: legal moves with the position after each one. Skips the checkmate test. */
-export function children(s: State): { m: Move; s: State }[] {
+export function children(s: State, loud = false): { m: Move; s: State }[] {
   const out: { m: Move; s: State }[] = [];
   for (const m of pseudo(s, false)) {
+    if (loud && (m.k !== 'm' || (m.cap < 0 && !m.promo))) continue;
     const c = clone(s);
     step(c, m);
     if (!allowed(s, c, m)) continue;
@@ -733,7 +734,7 @@ function resolveCheck(s: State, S: Side): void {
   const c = checkInfo(s, S);
   if (!c) {
     if (spent(s, S, 'streak')) setU(s, S, 'streak', 0);
-    s.skewer = null;
+    if (s.skewer?.side === S) s.skewer = null;
     return;
   }
   s.active = true;
@@ -861,7 +862,8 @@ function finish(s: State, lite: boolean): void {
     }
   }
   s.tn[S]++;
-  if (has(s, S, 'x48') && marriageOn(s, S)) mark(s, S, 'x48');
+  // Counted before that side's own turn, so if it runs out the king can still answer the check.
+  if (has(s, D, 'x48') && marriageOn(s, D)) mark(s, D, 'x48');
   if (s.zug && byId(s, s.zug)?.side === S) s.zug = 0;
   if (S === 1) bossClock(s);
   s.quiet = s.active ? 0 : s.quiet + 1;
@@ -1042,7 +1044,12 @@ export function visible(s: State, viewer: Side): Uint8Array {
     } else for (let q = 0; q < N * N; q++) if (!v[q] && attacks(s, p, q)) v[q] = 1;
     out.length = 0;
     gen(s, p, out, false, checked);
-    for (const m of out) if (m.k === 'm') v[m.to] = 1;
+    for (const m of out)
+      if (m.k === 'm') {
+        v[m.to] = 1;
+        // En passant takes a piece on another square: if it can be captured, it can be seen.
+        if (m.cap >= 0) v[m.cap] = 1;
+      }
     if (p.t === 'r' && up(p, 'watch')) for (let j = 0; j < N; j++) see(x, j);
     if (p.t === 'b' && up(p, 'gaze'))
       for (const [dx, dy] of ALL8.slice(4)) {
@@ -1083,5 +1090,7 @@ export function known(s: State, viewer: Side): State {
   const shadow = has(s, foe, 'b5');
   const gone = c.ps.filter((p) => p.side === foe && (!v[p.sq] || (shadow && p.t === 'q' && p.n === 0)));
   for (const p of gone) lift(c, p);
+  // The player must not be able to tell the Puppet King's fake from the real one.
+  for (const p of c.ps) if (p.side === foe) p.fake = false;
   return c;
 }

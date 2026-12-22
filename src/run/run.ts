@@ -1,0 +1,799 @@
+/** A whole run: army, money, health, cards, rewards, shop. Plus what is kept for good. */
+import { CARD, CARDS, PRICE, type Card, type Tier } from '../data/cards';
+import { BOSSES, BUFFS, UNDERBOSSES } from '../data/foes';
+import { ARMIES, BARE_ARMY, T, TIERS, kindOf, partOf, row, type BattleKind } from '../data/tuning';
+import { MAX_UPS, UPGRADES } from '../data/upgrades';
+import { VAL } from '../engine/moves';
+import { Rng } from '../engine/rng';
+import type { PT, State } from '../engine/types';
+import { currentMods, meets, planFoe, startBattle, type FoePlan, type Placement } from './battle';
+
+export interface Unit {
+  id: number;
+  t: PT;
+  ups: readonly string[];
+}
+export interface ActiveCard {
+  id: string;
+  /** Battles left, or null for whole-run and one-use cards. */
+  left: number | null;
+  sq?: number;
+  unit?: number;
+  /** For Copycat: the card it is copying. */
+  copy?: string;
+}
+export type Phase = 'map' | 'setup' | 'battle' | 'captured' | 'bosspiece' | 'upgrade' | 'card' | 'shop' | 'won' | 'over';
+
+export interface Reward {
+  battle: number;
+  kind: BattleKind;
+  money: [string, number][];
+  heals: [string, number][];
+  /** Unit ids at stake. */
+  captured: number[];
+  /** How many of them must be lost or paid for. */
+  stake: number;
+  lost: number[];
+  saved: number[];
+  unlocked: string[];
+  pieceChoices: PT[];
+  /** Upgrade choices for each unit, rolled once. */
+  offers: Record<number, string[]>;
+  /** Set when the upgrade must go to this new piece. */
+  mustUpgrade?: number;
+  freeCards: string[];
+  how: string;
+}
+export interface Shop {
+  battle: number;
+  cards: { id: string; sold: boolean }[];
+  units: { t: PT; sold: boolean }[];
+  gambleSold: boolean;
+  refreshes: number;
+  freePawn: boolean;
+  said: number;
+}
+export interface Stats {
+  moves: number;
+  checks: number;
+  damage: number;
+  taken: number;
+  captures: number;
+  beaten: string[];
+  best: string;
+  bestDamage: number;
+  earned: number;
+}
+
+export class Run {
+  v = 1;
+  rng = 1;
+  seed = 1;
+  diff = 0;
+  buff: string | null = null;
+  army: Unit[] = [];
+  nid = 1;
+  hp = 10;
+  money = 0;
+  hand: string[] = [];
+  active: ActiveCard[] = [];
+  /** Waiting money cards: coupon, refreshes, trophies, cheaper pieces. */
+  token: Record<string, number> = {};
+  loan = 0;
+  battle = 1;
+  N = 8;
+  streak = 0;
+  startedFull = false;
+  bosses: string[] = [];
+  unders: string[] = [];
+  seen: string[] = [];
+  noElite = 0;
+  lastElite = '';
+  lastCard = '';
+  unbreakableUsed = false;
+  phase: Phase = 'map';
+  foe: FoePlan | null = null;
+  place: Placement | null = null;
+  state: State | null = null;
+  undo: State | null = null;
+  reward: Reward | null = null;
+  shop: Shop | null = null;
+  practice = false;
+  stats: Stats = { moves: 0, checks: 0, damage: 0, taken: 0, captures: 0, beaten: [], best: '', bestDamage: 0, earned: 0 };
+
+  underAt(battle: number): number {
+    return Math.floor((battle - 1) / 5) * 2 + (battle % 5 === 4 ? 1 : 0);
+  }
+  static load(o: object): Run {
+    return Object.assign(new Run(), o);
+  }
+}
+
+/** Everything kept between runs. */
+export interface Meta {
+  v: number;
+  buffs: string[];
+  buffsOffered: string[];
+  armies: string[];
+  /** Hardest difficulty opened. */
+  open: number;
+  crowns: number[];
+  cards: string[];
+  foes: string[];
+  streak: number;
+  bestStreak: number;
+  runs: number;
+  wins: number;
+  /** What a winner may carry forward. */
+  carry: { army: Unit[]; hand: string[]; money: number; N: number; diff: number } | null;
+  history: History[];
+  tutorial: boolean;
+}
+export interface History {
+  date: string;
+  won: boolean;
+  battle: number;
+  diff: number;
+  streak: number;
+  army: PT[];
+  beaten: string[];
+  best: string;
+  by: string;
+  buff: string | null;
+}
+export const newMeta = (): Meta => ({
+  v: 1, buffs: [], buffsOffered: [], armies: ['start'], open: 0, crowns: [], cards: [], foes: [], streak: 0, bestStreak: 0,
+  runs: 0, wins: 0, carry: null, history: [], tutorial: false,
+});
+
+/** Card effects in play. Copycat counts as the card it copies. */
+export const activeIds = (run: Run): string[] => run.active.map((a) => a.copy ?? a.id);
+export const isOn = (run: Run, id: string): boolean => activeIds(run).includes(id);
+export const baseMax = (run: Run): number => (run.diff >= 3 ? T.thinSkinHealth : T.playerHealth);
+export function maxHp(run: Run): number {
+  let m = baseMax(run);
+  if (run.buff === 'b6') m += 3;
+  if (isOn(run, 'm34')) m += CARD.m34!.n!;
+  if (run.army.find((u) => u.t === 'k')?.ups.includes('stout')) m += 1;
+  return m;
+}
+export const handLimit = (run: Run): number => (run.buff === 'b11' ? T.handCollector : T.hand);
+export const slotLimit = (run: Run): number => (run.buff === 'b12' ? T.slotsShowman : T.slots);
+export const armyLimit = (run: Run): number => T.armyByBoard[run.N]!;
+
+function healRun(run: Run, n: number, why: string, list?: [string, number][]): number {
+  const got = Math.max(0, Math.min(n, maxHp(run) - run.hp));
+  run.hp += got;
+  if (got && list) list.push([why, got]);
+  return got;
+}
+
+// ---------------------------------------------------------------- Starting
+
+export interface StartOptions {
+  diff: number;
+  army: string;
+  keep?: number[];
+  buff: string | null;
+  seed: number;
+}
+
+export function keepLimit(meta: Meta, diff: number): number {
+  const n = T.keep[Math.min(T.keep.length, Math.max(1, meta.streak)) - 1]!;
+  const big = meta.carry && meta.carry.N > 8 && meta.streak >= T.keep.length ? T.armyByBoard[meta.carry.N]! : n;
+  return Math.max(2, big - (diff >= 2 ? 1 : 0));
+}
+
+export function buffOffer(meta: Meta, r: Rng): string[] {
+  const pool = meta.buffs.slice();
+  const out: string[] = [];
+  while (out.length < T.buffChoices && pool.length) {
+    const i = r.weigh(pool.map((b) => (meta.buffsOffered.includes(b) ? 1 : T.freshBuff)));
+    out.push(pool.splice(i, 1)[0]!);
+  }
+  return out;
+}
+
+export function newRun(meta: Meta, o: StartOptions): Run {
+  const run = new Run();
+  const r = new Rng(o.seed);
+  run.seed = o.seed;
+  run.diff = o.diff;
+  run.buff = o.buff;
+  const c = meta.carry;
+  if (c && meta.streak > 0) {
+    run.N = c.N;
+    run.streak = meta.streak;
+    const kept = c.army.filter((u) => u.t === 'k' || o.keep?.includes(u.id));
+    run.army = kept.map((u) => ({ ...u, id: run.nid++ }));
+    run.hand = c.hand.slice();
+    run.money = c.money;
+  } else {
+    const list = o.diff >= 2 ? BARE_ARMY : (ARMIES.find((a) => a.id === o.army) ?? ARMIES[0]!).pieces;
+    run.army = list.map((t) => ({ id: run.nid++, t, ups: [] }));
+  }
+  run.startedFull = run.army.length >= armyLimit(run) - (o.diff >= 2 ? 1 : 0);
+  if (run.buff === 'b8') run.money += 15;
+  if (run.buff === 'b14')
+    run.army = run.army.map((u) => {
+      const free = UPGRADES[u.t].filter((x) => !u.ups.includes(x.id));
+      return free.length && u.ups.length < MAX_UPS ? { ...u, ups: [...u.ups, r.pick(free).id] } : u;
+    });
+  run.bosses = [...r.shuffle(BOSSES.filter((b) => b.id !== 'mirror').map((b) => b.id)).slice(0, 4), 'mirror'];
+  run.unders = r.shuffle(UNDERBOSSES.map((u) => u.id)).slice(0, 10);
+  run.rng = r.s;
+  run.hp = maxHp(run);
+  if (run.buff === 'b24')
+    for (let i = 0; i < 2; i++) {
+      const id = rollCard(run, meta, 'medium', run.hand);
+      if (id && run.hand.length < handLimit(run)) run.hand.push(id);
+    }
+  return run;
+}
+
+// ---------------------------------------------------------------- Cards
+
+const types = (run: Run): PT[] => run.army.map((u) => u.t);
+/** Could this card do anything for this player? */
+export function useful(run: Run, card: Card): boolean {
+  if (card.id === 'e6') return run.hand.some((h) => h !== 'e6');
+  if (card.id === 'x41') return copyTarget(run) !== '';
+  if (card.id === 'e39') return run.battle >= 10;
+  if (card.id === 'm10') return meets('minor', types(run), true);
+  if (card.last === 'run' && (isOn(run, card.id) || run.active.some((a) => a.id === card.id))) return false;
+  if (card.last === 'run' && run.hand.includes(card.id)) return false;
+  const left = T.lastBattle - run.battle + 1;
+  // Card supplies pieces only if there is something to supply.
+  if (card.id === 'x3' && types(run).filter((t) => t === 'b').length >= 3) return false;
+  if (card.id === 'x4' && types(run).filter((t) => t === 'n').length >= 3) return false;
+  if (card.id === 'e29' && run.army.length < 3) return false;
+  if (card.id === 'x42' || card.id === 'm32') return left > 0;
+  return meets(card.need, types(run), run.battle >= 10);
+}
+export function copyTarget(run: Run): string {
+  const id = run.lastCard;
+  if (!id) return '';
+  const c = CARD[id]!;
+  return c.kind === 'now' || id === 'x41' || id === 'x42' || c.last === 'use' || isOn(run, id) ? '' : id;
+}
+
+export function rollCard(run: Run, meta: Meta, tier: Tier, not: readonly string[]): string | null {
+  const r = new Rng(run.rng);
+  let pool = CARDS.filter((c) => c.tier === tier && !not.includes(c.id) && useful(run, c));
+  if (!pool.length) pool = CARDS.filter((c) => c.tier === tier && !not.includes(c.id));
+  const w = pool.map((c) => (meta.cards.includes(c.id) ? 1 : T.neverSeen) * (run.seen.includes(c.id) ? T.seenThisRun : 1));
+  const id = pool[r.weigh(w)]?.id ?? null;
+  run.rng = r.s;
+  return id;
+}
+function rollTier(run: Run, odds: readonly [number, number, number, number]): Tier {
+  const r = new Rng(run.rng);
+  const t = TIERS[r.weigh([odds[1], odds[2], odds[3]])]!;
+  run.rng = r.s;
+  return t;
+}
+function noteSeen(run: Run, meta: Meta, ids: readonly string[]): void {
+  for (const id of ids) {
+    if (!run.seen.includes(id)) run.seen.push(id);
+    if (!meta.cards.includes(id)) meta.cards.push(id);
+  }
+}
+export function gainCard(run: Run, id: string): boolean {
+  if (run.hand.length >= handLimit(run)) return false;
+  run.hand.push(id);
+  if (CARD[id]!.kind !== 'now' && CARD[id]!.last !== 'use' && id !== 'x41' && id !== 'x42') run.lastCard = id;
+  return true;
+}
+export function dropCard(run: Run, i: number): void {
+  run.hand.splice(i, 1);
+}
+
+export interface PlayChoice {
+  /** Units to give up or change, card to sell, new type. */
+  units?: number[];
+  card?: number;
+  to?: PT;
+}
+/** Why a card can't be played right now, or '' if it can. */
+export function whyNot(run: Run, i: number, where: 'setup' | 'shop'): string {
+  const c = CARD[run.hand[i]!];
+  if (!c) return 'No such card';
+  if (c.kind === 'now') {
+    if (c.id === 'e6') return run.hand.length > 1 ? '' : 'You have no other card to sell';
+    if (c.id === 'e5') return run.army.filter((u) => u.t !== 'k').length > 1 && types(run).includes('p') ? '' : 'You need a pawn to spare';
+    if (c.id === 'm8') return meets('ppp', types(run), true) ? '' : 'You need 3 pawns';
+    if (c.id === 'm9') return meets('nb', types(run), true) ? '' : 'You need a knight and a bishop';
+    if (c.id === 'm10') return meets('minor', types(run), true) ? '' : 'You need a knight or a bishop';
+    return '';
+  }
+  if (where === 'shop') return c.type === 'Money' ? slotReason(run, c) : 'Play this one before a battle';
+  return slotReason(run, c);
+}
+function slotReason(run: Run, c: Card): string {
+  if (run.active.length >= slotLimit(run)) return 'All your card slots are full';
+  if (isOn(run, c.id)) return 'This card is already active';
+  if (c.id === 'x41') return copyTarget(run) ? '' : 'There is no card to copy yet';
+  if (!meets(c.need, types(run), true)) return "You don't have the pieces for this card";
+  return '';
+}
+
+/** Plays a card from the hand. Returns a short message about what happened. */
+export function playCard(run: Run, meta: Meta, i: number, ch: PlayChoice = {}): string {
+  const id = run.hand[i]!;
+  const c = CARD[id]!;
+  run.hand.splice(i, 1);
+  if (c.tier === 'elite') run.lastElite = id;
+  if (c.kind !== 'now') {
+    const a: ActiveCard = { id, left: typeof c.last === 'number' ? c.last : null };
+    if (id === 'x41') {
+      a.copy = copyTarget(run);
+      const k = CARD[a.copy]!;
+      if (typeof k.last === 'number') a.left = k.last;
+    }
+    run.active.push(a);
+    run.hp = Math.min(run.hp, maxHp(run));
+    return a.copy ? `Copies ${CARD[a.copy]!.name}` : '';
+  }
+  const lose = (n: number, t: PT): void => {
+    const picked = (ch.units ?? []).filter((u) => run.army.some((x) => x.id === u && x.t === t)).slice(0, n);
+    const spare = run.army.filter((u) => u.t === t && !picked.includes(u.id)).sort((a, b) => a.ups.length - b.ups.length);
+    while (picked.length < n && spare.length) picked.push(spare.shift()!.id);
+    run.army = run.army.filter((u) => !picked.includes(u.id));
+  };
+  switch (id) {
+    case 'e5':
+      lose(1, 'p');
+      earn(run, c.n!);
+      return `Sold a pawn for $${c.n}`;
+    case 'e6': {
+      let k = ch.card ?? -1;
+      if (k > i) k--;
+      if (k < 0 || k >= run.hand.length) k = run.hand.reduce((b, h, j) => (PRICE[CARD[h]!.tier] > PRICE[CARD[run.hand[b]!]!.tier] ? j : b), 0);
+      const sold = CARD[run.hand[k]!]!;
+      run.hand.splice(k, 1);
+      const gain = PRICE[sold.tier] + c.n!;
+      earn(run, gain);
+      return `Sold ${sold.name} for $${gain}`;
+    }
+    case 'e21': case 'e46': case 'e47': case 'e48':
+      run.token[id] = (run.token[id] ?? 0) + 1;
+      return 'Ready and waiting';
+    case 'e22':
+      run.token.e22 = (run.token.e22 ?? 0) + c.n!;
+      return `${c.n} free refreshes`;
+    case 'e23': {
+      const got = rollCard(run, meta, rollTier(run, [0, 1, 1, 0]), [...run.hand, 'e23']);
+      if (!got) return 'Nothing in the bag';
+      gainCard(run, got);
+      noteSeen(run, meta, [got]);
+      return `You found ${CARD[got]!.name}`;
+    }
+    case 'm8': {
+      lose(3, 'p');
+      const t = ch.to === 'b' ? 'b' : 'n';
+      run.army.push({ id: run.nid++, t, ups: [] });
+      return t === 'b' ? 'A bishop joins you' : 'A knight joins you';
+    }
+    case 'm9':
+      lose(1, 'n');
+      lose(1, 'b');
+      run.army.push({ id: run.nid++, t: 'r', ups: [] });
+      return 'A rook joins you';
+    case 'm10': {
+      const count = (t: PT): number => types(run).filter((x) => x === t).length;
+      const to: PT = ch.to === 'b' || ch.to === 'n' ? ch.to : count('b') ? 'n' : 'b';
+      const from: PT = to === 'n' ? 'b' : 'n';
+      const r = new Rng(run.rng);
+      run.army = run.army.map((u) => (u.t === from ? { id: u.id, t: to, ups: r.shuffle(UPGRADES[to].map((x) => x.id)).slice(0, u.ups.length) } : u));
+      run.rng = r.s;
+      return to === 'n' ? 'Your bishops are now knights' : 'Your knights are now bishops';
+    }
+    case 'm35':
+      earn(run, c.n!);
+      run.loan += 4;
+      return `$${c.n} now. He will be back for it.`;
+  }
+  return '';
+}
+export function removeActive(run: Run, i: number): void {
+  run.active.splice(i, 1);
+  run.hp = Math.min(run.hp, maxHp(run));
+}
+const earn = (run: Run, n: number): void => {
+  run.money += n;
+  run.stats.earned += n;
+};
+
+// ---------------------------------------------------------------- Battle
+
+export function openSetup(run: Run): void {
+  if (!run.foe || run.foe.battle !== run.battle) run.foe = planFoe(run);
+  run.phase = 'setup';
+}
+/** Boss modifiers depend on the cards the player has active, so they are settled here. */
+export function beginBattle(run: Run, place?: Placement): void {
+  const plan = run.foe!;
+  plan.mods = currentMods(run, plan);
+  const { state, place: used } = startBattle(run, plan, place);
+  run.place = used;
+  run.state = state;
+  run.undo = null;
+  run.phase = 'battle';
+}
+
+export function endBattle(run: Run, meta: Meta): void {
+  const s = run.state!;
+  const plan = run.foe!;
+  const won = s.over?.win === 0;
+  run.hp = Math.max(0, Math.min(s.hp[0], maxHp(run)));
+  run.stats.moves += s.tn[0];
+  run.stats.checks += s.u[0].checks ?? 0;
+  run.undo = null;
+  if (s.u[0].b20) run.unbreakableUsed = true;
+  if (run.practice) {
+    run.phase = 'over';
+    return;
+  }
+  if (!won) {
+    loseRun(run, meta);
+    return;
+  }
+  const kind = plan.kind;
+  if (plan.who) {
+    run.stats.beaten.push(plan.who);
+    if (!meta.foes.includes(plan.who)) meta.foes.push(plan.who);
+  }
+  const rw: Reward = {
+    battle: run.battle, kind, money: [], heals: [], captured: [], stake: 0, lost: [], saved: [], unlocked: [], pieceChoices: [],
+    offers: {}, freeCards: [], how: s.over!.how,
+  };
+  const pay = (why: string, n: number): void => {
+    if (n > 0) {
+      rw.money.push([why, n]);
+      earn(run, n);
+    }
+  };
+  // 1. Money
+  const base = T.pay[kind];
+  pay('Victory', base);
+  if (isOn(run, 'x40') && rw.how === 'checkmate') pay(CARD.x40!.name, base);
+  if (run.buff === 'b9') pay('Golden Crown', 2);
+  if (isOn(run, 'e19')) pay(CARD.e19!.name, CARD.e19!.n!);
+  if (isOn(run, 'e18') && s.tn[0] < 15) pay(CARD.e18!.name, CARD.e18!.n!);
+  const mine = s.ps.filter((p) => p.side === 0);
+  if (isOn(run, 'e20')) pay(CARD.e20!.name, Math.min(8, CARD.e20!.n! * mine.filter((p) => p.base === 'p').length));
+  if (isOn(run, 'e24') && mine.some((p) => p.u.named)) pay(CARD.e24!.name, CARD.e24!.n!);
+  if (isOn(run, 'm36')) pay(CARD.m36!.name, CARD.m36!.n! * (s.u[0].m36 ?? 0));
+  if (isOn(run, 'm37')) pay(CARD.m37!.name, Math.min(CARD.m37!.n!, Math.floor(run.money / 5)));
+  if (run.loan > 0) {
+    run.loan--;
+    const due = Math.min(4, run.money);
+    run.money -= due;
+    rw.money.push([CARD.m35!.name, -due]);
+  }
+  // 2. Captured pieces
+  const dead = s.dead.filter((p) => p.side === 0 && p.own && !s.ps.some((q) => q.own === p.own && q.side === 0));
+  rw.captured = [...new Set(dead.map((p) => p.own))].filter((id) => run.army.some((u) => u.id === id));
+  rw.stake = rw.captured.length === 0 ? 0 : run.diff >= 8 && rw.captured.length >= 3 ? 2 : 1;
+  // 3. Healing
+  if (run.buff === 'b7') healRun(run, 1, "Healer's Touch", rw.heals);
+  if (isOn(run, 'e8')) healRun(run, CARD.e8!.n!, CARD.e8!.name, rw.heals);
+  if (isOn(run, 'm31') && !s.dead.some((p) => p.side === 0)) healRun(run, CARD.m31!.n!, CARD.m31!.name, rw.heals);
+  if (kind === 'boss') {
+    healRun(run, T.bossHeal, 'Beating a special boss', rw.heals);
+    if (isOn(run, 'm32')) healRun(run, CARD.m32!.n!, CARD.m32!.name, rw.heals);
+    if (run.army.find((u) => u.t === 'k')?.ups.includes('rest')) healRun(run, 1, 'Good Rest', rw.heals);
+  }
+  // 4. Cards wear out
+  const usedUp = (id: string): boolean => (s.u[0][id] ?? 0) > 0;
+  let trophy: string | null = null;
+  if (kind === 'boss' && plan.mods.length) {
+    const r = new Rng(run.rng);
+    const pool = plan.mods.filter((m) => !isOn(run, m));
+    if (pool.length) trophy = r.pick(pool);
+    run.rng = r.s;
+  }
+  run.active = run.active.flatMap((a) => {
+    const c = CARD[a.copy ?? a.id]!;
+    if (a.id === 'x42' && trophy) {
+      const t = trophy;
+      trophy = null;
+      return [{ id: t, left: null }];
+    }
+    if (a.left !== null) {
+      const left = a.left - 1;
+      return left > 0 ? [{ ...a, left, sq: undefined, unit: undefined }] : [];
+    }
+    if (c.last === 'use' && usedUp(c.id)) return [];
+    return [a];
+  });
+  run.hp = Math.min(run.hp, maxHp(run));
+
+  // 5. Unlocks
+  if (kind === 'boss') {
+    const r = new Rng(run.rng);
+    const left = BUFFS.filter((b) => !meta.buffs.includes(b.id));
+    if (left.length) {
+      const b = r.pick(left).id;
+      meta.buffs.push(b);
+      rw.unlocked.push('buff:' + b);
+    }
+    const p = partOf(run.battle);
+    const base: PT = p < 2 ? (r.chance(0.5) ? 'n' : 'b') : p < 4 ? 'r' : 'q';
+    rw.pieceChoices = run.buff === 'b23' ? (p < 2 ? ['n', 'b', 'p'] : p < 4 ? ['r', 'n', 'b'] : ['q', 'r', 'b']) : [base];
+    run.rng = r.s;
+    unlockArmy(meta, rw, 'bishop');
+  }
+  if (rw.how === 'checkmate' && s.tn[0] < 10) unlockArmy(meta, rw, 'knights');
+  if (rw.how === 'health') unlockArmy(meta, rw, 'bishops');
+  run.reward = rw;
+  run.state = null;
+  run.phase = rw.stake > 0 ? 'captured' : afterCaptured(run);
+  if (run.phase === 'upgrade') rollOffers(run);
+}
+function unlockArmy(meta: Meta, rw: Reward | null, id: string): void {
+  if (meta.armies.includes(id)) return;
+  meta.armies.push(id);
+  rw?.unlocked.push('army:' + id);
+}
+
+export const saveCost = (run: Run, unit: number): number => {
+  const u = run.army.find((x) => x.id === unit);
+  const k = run.reward!.kind === 'boss' ? 'boss' : 'small';
+  return u?.t === 'p' ? T.savePawn[k] : T.saveOther[k];
+};
+/** Give up or pay for one captured piece. */
+export function settleCaptured(run: Run, unit: number, pay: boolean): boolean {
+  const rw = run.reward!;
+  if (!rw.captured.includes(unit) || rw.lost.includes(unit) || rw.saved.includes(unit)) return false;
+  if (pay) {
+    const cost = saveCost(run, unit);
+    if (run.money < cost) return false;
+    run.money -= cost;
+    rw.saved.push(unit);
+  } else {
+    const others = run.army.filter((u) => u.t !== 'k' && u.id !== unit);
+    if (others.length === 0) rw.saved.push(unit);
+    else {
+      rw.lost.push(unit);
+      run.army = run.army.filter((u) => u.id !== unit);
+      if (run.token.e46) {
+        run.token.e46--;
+        const n = CARD.e46!.n!;
+        earn(run, n);
+        rw.money.push([CARD.e46!.name, n]);
+      }
+    }
+  }
+  if (rw.lost.length + rw.saved.length >= rw.stake) {
+    run.phase = afterCaptured(run);
+    if (run.phase === 'upgrade') rollOffers(run);
+  }
+  return true;
+}
+const afterCaptured = (run: Run): Phase => (run.reward!.kind === 'boss' ? 'bosspiece' : 'upgrade');
+
+/** Take the piece a special boss leaves behind. Give up `release` if the army is full. */
+export function takeBossPiece(run: Run, t: PT | null, release?: number): boolean {
+  const rw = run.reward!;
+  if (t) {
+    if (run.army.length >= armyLimit(run)) {
+      const out = run.army.find((u) => u.id === release && u.t !== 'k');
+      if (!out) return false;
+      run.army = run.army.filter((u) => u !== out);
+    }
+    const id = run.nid++;
+    run.army.push({ id, t, ups: [] });
+    rw.mustUpgrade = id;
+  }
+  run.phase = 'upgrade';
+  rollOffers(run);
+  return true;
+}
+
+function rollOffers(run: Run): void {
+  const rw = run.reward!;
+  const r = new Rng(run.rng);
+  const n = run.buff === 'b15' ? 5 : r.f() * 100 < T.fourUpgrades ? 4 : 3;
+  for (const u of run.army) {
+    if (rw.mustUpgrade !== undefined && u.id !== rw.mustUpgrade) continue;
+    if (u.ups.length >= MAX_UPS) continue;
+    const free = UPGRADES[u.t].filter((x) => !u.ups.includes(x.id)).map((x) => x.id);
+    if (free.length) rw.offers[u.id] = r.shuffle(free).slice(0, n);
+  }
+  run.rng = r.s;
+}
+export function takeUpgrade(run: Run, meta: Meta, unit: number | null, up: string | null): boolean {
+  const rw = run.reward!;
+  if (unit !== null && up) {
+    if (!rw.offers[unit]?.includes(up)) return false;
+    run.army = run.army.map((u) => (u.id === unit ? { ...u, ups: [...u.ups, up] } : u));
+    if (up === 'stout') healRun(run, 1, 'Stout Heart', rw.heals);
+  }
+  nextAfterUpgrade(run, meta);
+  return true;
+}
+function nextAfterUpgrade(run: Run, meta: Meta): void {
+  if (run.battle % 2 === 1) {
+    const got: string[] = [];
+    const odds = row(T.freeTiers, run.battle);
+    for (let i = 0; i < T.freeChoices; i++) {
+      const id = rollCard(run, meta, rollTier(run, odds), got);
+      if (id) got.push(id);
+    }
+    noteSeen(run, meta, got);
+    run.reward!.freeCards = got;
+    run.phase = 'card';
+  } else {
+    run.shop = openShop(run, meta);
+    run.phase = 'shop';
+  }
+}
+export function takeFreeCard(run: Run, meta: Meta, id: string | null): boolean {
+  if (id && !run.reward!.freeCards.includes(id)) return false;
+  if (id && !gainCard(run, id)) return false;
+  advance(run, meta);
+  return true;
+}
+export function advance(run: Run, meta: Meta): void {
+  run.reward = null;
+  run.shop = null;
+  run.foe = null;
+  run.place = null;
+  if (run.battle >= T.lastBattle) {
+    winRun(run, meta);
+    return;
+  }
+  run.battle++;
+  run.phase = 'map';
+}
+
+// ---------------------------------------------------------------- Shop
+
+function openShop(run: Run, meta: Meta): Shop {
+  const shop: Shop = {
+    battle: run.battle, cards: [], units: [], gambleSold: false, refreshes: 0, freePawn: run.buff === 'b13', said: 0,
+  };
+  stock(run, meta, shop, true);
+  return shop;
+}
+function stock(run: Run, meta: Meta, shop: Shop, opening: boolean): void {
+  let n = shop.battle >= T.cardSlotsLateFrom ? T.cardSlotsLate : T.cardSlots;
+  if (isOn(run, 'm39')) n++;
+  n = Math.min(n, T.cardSlotsMax);
+  const odds = row(T.shopTiers, shop.battle);
+  const tiers = Array.from({ length: n }, () => rollTier(run, odds));
+  if (opening) {
+    if (run.noElite >= T.eliteGuarantee && !tiers.includes('elite')) tiers[0] = 'elite';
+    run.noElite = tiers.includes('elite') ? 0 : run.noElite + 1;
+  }
+  const got: string[] = [];
+  for (const t of tiers) {
+    const id = rollCard(run, meta, t, got);
+    if (id) got.push(id);
+  }
+  noteSeen(run, meta, got);
+  shop.cards = got.map((id) => ({ id, sold: false }));
+  const r = new Rng(run.rng);
+  const po = row(T.shopPieces, shop.battle).slice(1);
+  shop.units = Array.from({ length: T.pieceSlots }, () => ({ t: (['p', 'n', 'b', 'r', 'q'] as PT[])[r.weigh(po)]!, sold: false }));
+  run.rng = r.s;
+}
+const adjust = (run: Run, n: number): number => n + (run.diff >= 4 ? 1 : 0) - (run.buff === 'b10' ? 1 : 0);
+const coupon = (run: Run, n: number): number => Math.max(0, n - (run.token.e21 ? CARD.e21!.n! : 0));
+export const cardPrice = (run: Run, id: string): number => coupon(run, Math.max(1, adjust(run, PRICE[CARD[id]!.tier])));
+export function piecePrice(run: Run, t: PT): number {
+  let n = adjust(run, T.piecePrice[t]);
+  if (isOn(run, 'm38')) n -= CARD.m38!.n!;
+  if (t === 'n' && run.token.e47) n -= CARD.e47!.n!;
+  if (t === 'b' && run.token.e48) n -= CARD.e48!.n!;
+  return coupon(run, Math.max(1, n));
+}
+export type Kit = keyof typeof T.kits;
+export const kitPrice = (run: Run, k: Kit): number => coupon(run, Math.max(1, adjust(run, T.kits[k])));
+export const refreshPrice = (run: Run): number =>
+  run.token.e22 ? 0 : Math.max(1, T.refresh + run.shop!.refreshes - (run.buff === 'b10' ? 1 : 0));
+
+function spend(run: Run, n: number, useCoupon = true): boolean {
+  if (run.money < n) return false;
+  run.money -= n;
+  if (useCoupon && run.token.e21) run.token.e21--;
+  return true;
+}
+export function buyCard(run: Run, i: number): boolean {
+  const c = run.shop!.cards[i];
+  if (!c || c.sold || run.hand.length >= handLimit(run) || !spend(run, cardPrice(run, c.id))) return false;
+  c.sold = true;
+  return gainCard(run, c.id);
+}
+export function buyPiece(run: Run, i: number): boolean {
+  const u = run.shop!.units[i];
+  if (!u || u.sold || run.army.length >= armyLimit(run)) return false;
+  if (!spend(run, piecePrice(run, u.t))) return false;
+  if (u.t === 'n' && run.token.e47) run.token.e47--;
+  if (u.t === 'b' && run.token.e48) run.token.e48--;
+  u.sold = true;
+  run.army.push({ id: run.nid++, t: u.t, ups: [] });
+  return true;
+}
+export function takeFreePawn(run: Run): boolean {
+  if (!run.shop!.freePawn || run.army.length >= armyLimit(run)) return false;
+  run.shop!.freePawn = false;
+  run.army.push({ id: run.nid++, t: 'p', ups: [] });
+  return true;
+}
+/** Returns how much was healed, or -1 if it couldn't be bought. */
+export function buyKit(run: Run, k: Kit): number {
+  if (run.hp >= maxHp(run) || (k === 'gamble' && run.shop!.gambleSold)) return -1;
+  if (!spend(run, kitPrice(run, k))) return -1;
+  const r = new Rng(run.rng);
+  let n = k === 'full' ? 99 : k === 'patch' ? (r.chance(0.5) ? 2 : 3) : 1 + r.weigh(T.gambleOdds);
+  run.rng = r.s;
+  if (k === 'gamble') run.shop!.gambleSold = true;
+  if (isOn(run, 'm33')) n += CARD.m33!.n!;
+  return healRun(run, n, k);
+}
+export function refreshShop(run: Run, meta: Meta): boolean {
+  const n = refreshPrice(run);
+  if (run.money < n) return false;
+  if (run.token.e22) run.token.e22--;
+  else {
+    run.money -= n;
+    run.shop!.refreshes++;
+  }
+  stock(run, meta, run.shop!, false);
+  return true;
+}
+
+// ---------------------------------------------------------------- The end
+
+function winRun(run: Run, meta: Meta): void {
+  run.phase = 'won';
+  meta.wins++;
+  meta.runs++;
+  meta.streak = run.streak + 1;
+  meta.bestStreak = Math.max(meta.bestStreak, meta.streak);
+  if (!meta.crowns.includes(run.diff)) meta.crowns.push(run.diff);
+  if (run.diff >= meta.open && meta.open < 9) meta.open = run.diff + 1;
+  unlockArmy(meta, null, 'rook');
+  if (meta.streak >= 2) unlockArmy(meta, null, 'pawns');
+  let N = run.N;
+  if (run.startedFull && N < 12) N += 2;
+  meta.carry = { army: run.army.map((u) => ({ ...u })), hand: run.hand.slice(), money: Math.min(T.carryMoney, run.money), N, diff: run.diff };
+  record(run, meta, true, '');
+}
+export function loseRun(run: Run, meta: Meta): void {
+  run.phase = 'over';
+  meta.runs++;
+  meta.streak = 0;
+  meta.carry = null;
+  record(run, meta, false, run.foe?.who ?? '');
+}
+function record(run: Run, meta: Meta, won: boolean, by: string): void {
+  meta.history.unshift({
+    date: new Date().toISOString().slice(0, 10), won, battle: run.battle, diff: run.diff, streak: run.streak + (won ? 1 : 0),
+    army: run.army.map((u) => u.t).sort((a, b) => VAL[b] - VAL[a]), beaten: run.stats.beaten.slice(), best: run.stats.best, by, buff: run.buff,
+  });
+  meta.history.length = Math.min(meta.history.length, 60);
+}
+
+/** A 10 by 10 battle with two full armies and no rewards. */
+export function practiceRun(seed: number, N = 10): Run {
+  const run = new Run();
+  const r = new Rng(seed);
+  run.practice = true;
+  run.seed = seed;
+  run.N = N;
+  const list: PT[] = ['k', 'q', 'r', 'r', 'b', 'b', 'b', 'n', 'n', 'n', ...new Array<PT>(N).fill('p')];
+  run.army = list.map((t) => ({ id: run.nid++, t, ups: [] }));
+  run.battle = 11;
+  run.hp = maxHp(run);
+  run.rng = r.s;
+  run.foe = {
+    battle: 11, kind: 'normal', who: '', units: list.slice(1), mods: [], queue: [], roll: 0, cap: 0, trait: [], fog: false, hp: T.normalHealth, reserve: 0,
+    first: r.chance(0.5) ? 0 : 1, seed: r.int(2 ** 31),
+  };
+  run.phase = 'setup';
+  return run;
+}
+export { kindOf };
