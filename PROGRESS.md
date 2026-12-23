@@ -13,6 +13,7 @@ Last updated: 2026-12-22
 - New structure in the rules: 10 runs (now 15 battles each, see below), one final boss, stacking buffs, Squire and King, 7 cards, selling and trading in. 191 tests pass.
 - **First playable version** in `src/ui`: book, menu, new game, map, setup, battle, rewards, shop, end pages, collection, chess sets, history, settings, save files. Tried in Chromium, Firefox and WebKit at computer and phone sizes with a test player.
 - **Changes after the owner's first test:** 15 battles, start with a rook, 6x6 early board, something different in every normal battle, enemy cards and piece upgrades, recruiting (not after battle 1). 197 tests pass.
+- **10-battle runs:** underbosses at 4 and 7, only they make the army bigger, recruiting and shops swap or replace, a card after every win, 3 legendary cards. 204 tests pass. The test player wins 7% of run 1 on King, 34% on Squire, 4% of run 4, 0 of 33 at run 8 (before the enemy was slowed a little).
 - Double-click starters and test guides for computer and phone.
 
 ## Next

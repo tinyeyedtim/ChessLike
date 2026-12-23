@@ -5,7 +5,7 @@ import { PIECE_NAME } from '../data/upgrades';
 import { Rng } from '../engine/rng';
 import type { Piece, PT } from '../engine/types';
 import { activeIds, beginBattle, copyTarget, handLimit, cardCount, isOn, maxHp, playCard, removeActive, slotLimit, whyNot, type ActiveCard, type PlayChoice, type Run } from '../run/run';
-import { autoPlace, canPlace, currentMods, fieldArmy, pickOk, zoneFor, type FieldPiece, type Placement } from '../run/battle';
+import { autoPlace, canPlace, currentMods, fieldArmy, livingWall, pickOk, zoneFor, type FieldPiece, type Placement } from '../run/battle';
 import { cardEl, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } from './bits';
 import { battleMusic, dressBattle, fitBoard, theBoard } from './battle';
 import type { Mark } from './board';
@@ -78,7 +78,9 @@ export class Setup {
     this.place = next;
   }
   private get ps(): Piece[] {
-    return this.field.map((p, i) => ({ id: i + 1, side: 0, t: p.t, sq: this.place[p.key]!, ups: p.ups, own: p.own, lent: p.lent, n: 0, start: 0, base: p.t, fr: 0, slip: false, burn: false, fake: false, u: {} }));
+    const wall = isOn(this.run, 'l2') ? livingWall(this.field, this.place, this.run.N) : [];
+    const all: [Pick<FieldPiece, 't' | 'ups' | 'own' | 'lent'>, number][] = [...this.field.map((p): [FieldPiece, number] => [p, this.place[p.key]!]), ...wall.map((q): [Pick<FieldPiece, 't' | 'ups' | 'own' | 'lent'>, number] => [{ t: 'p', ups: [], own: 0, lent: true }, q])];
+    return all.map(([p, sq], i) => ({ id: i + 1, side: 0, t: p.t, sq, ups: p.ups, own: p.own, lent: p.lent, n: 0, start: 0, base: p.t, fr: 0, slip: false, burn: false, fake: false, u: {} }));
   }
   private show(): void {
     const b = theBoard();

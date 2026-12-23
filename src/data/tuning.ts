@@ -8,16 +8,16 @@ export const T = {
   /** By fifth of the route. Normal battles are meant to be quick. */
   normalHealth: [4, 5, 5, 6, 7],
   underbossHealth: [7, 7, 8, 8],
-  bossHealth: 15,
+  bossHealth: 12,
   /** Enemy kings gain 1 health every this many runs. */
   runsPerHealth: 3,
   /** Healing after each underboss. */
   bossHeal: 4,
   /** Healing after each normal battle. */
-  winHeal: 1,
+  winHeal: 2,
 
   // Money
-  pay: { normal: 6, underboss: 12, boss: 10 },
+  pay: { normal: 7, underboss: 14, boss: 10 },
   /** The most money that carries over after a won run. */
   carryMoney: 10,
   piecePrice: { p: 3, n: 8, b: 8, r: 13, q: 25, k: 0 } as Record<PT, number>,
@@ -34,10 +34,13 @@ export const T = {
   sellShare: 0.5,
   slots: 5,
   slotsShowman: 6,
-  armyByBoard: { 6: 16, 8: 16, 10: 16 } as Record<number, number>,
+  /** The most pieces a side can ever have. Each run starts with room for `keep`, and every underboss adds one. */
+  armyMax: 16,
+  armyStart: 4,
   /** Pieces kept after 1, 2, 3... wins in a row, counting the king. */
   keep: [6, 8, 10, 12, 14, 16],
-  lastBattle: 15,
+  lastBattle: 10,
+  underbosses: [4, 7] as readonly number[],
   /** Runs in the whole game. The Last King waits at the end of the last one. */
   runs: 10,
   /** Normal battles use the 6 by 6 board until the army is this big. */
@@ -52,13 +55,13 @@ export const T = {
   /** The most knights a riders battle has. */
   maxRiders: 4,
   /** In run 1, fog can first appear at this battle. */
-  fogFrom: 6,
+  fogFrom: 5,
   /** Enemy cards in a normal battle: [last battle, fewest, most]. */
-  foeCards: [[1, 0, 0], [7, 1, 1], [10, 1, 2], [14, 2, 3]] as const,
+  foeCards: [[1, 0, 0], [4, 1, 1], [6, 1, 2], [9, 2, 3]] as const,
   /** One more enemy card every this many runs. */
-  runsPerCard: 3,
+  runsPerCard: 5,
   /** Enemy cards in normal battles: [last battle, easy, medium, elite]. */
-  foeTiers: [[5, 100, 0, 0], [10, 60, 40, 0], [14, 30, 60, 10]] as const,
+  foeTiers: [[3, 100, 0, 0], [6, 60, 40, 0], [9, 30, 60, 10]] as const,
   /** Enemy piece upgrades, as a share of the player's: Squire, King. */
   foeUps: [0.5, 0.8],
   foeUpsFrom: 3,
@@ -85,9 +88,9 @@ export const T = {
 
   // Modifiers for bosses and underbosses
   modOdds: [25, 50, 25],
-  modCap: [1, 1, 2, 2, 4],
+  modCap: [1, 1, 1, 2, 3],
   /** The cap goes up by 1 every this many runs. */
-  runsPerMod: 4,
+  runsPerMod: 5,
   /** Chance that each extra modifier is elite, by fifth of the route. */
   bossElite: [0, 10, 20, 30, 60],
   beggarRows: 2,
@@ -98,14 +101,16 @@ export const T = {
   cardSlotsMax: 6,
   pieceSlots: 2,
   /** [last battle this applies to, easy, medium, elite] */
-  shopTiers: [[3, 75, 22, 3], [6, 55, 35, 10], [8, 40, 42, 18], [12, 28, 45, 27], [14, 20, 45, 35]] as const,
-  freeTiers: [[5, 75, 25, 0], [15, 0, 80, 20]] as const,
+  shopTiers: [[2, 75, 22, 3], [4, 55, 35, 10], [6, 40, 42, 18], [8, 28, 45, 27], [9, 20, 45, 35]] as const,
+  freeTiers: [[3, 75, 25, 0], [6, 30, 62, 8], [10, 0, 80, 20]] as const,
   freeChoices: 4,
+  /** Chance in 100 that a free card choice includes a legendary card. */
+  legendary: 2,
   neverSeen: 3,
   seenThisRun: 0.5,
   eliteGuarantee: 3,
   /** [last battle, pawn, knight, bishop, rook, queen] */
-  shopPieces: [[3, 45, 27, 28, 0, 0], [8, 30, 27, 27, 16, 0], [14, 22, 23, 23, 20, 12]] as const,
+  shopPieces: [[2, 45, 27, 28, 0, 0], [6, 30, 27, 27, 16, 0], [9, 22, 23, 23, 20, 12]] as const,
   gambleOdds: [62, 20, 8, 3, 2, 1, 1, 1, 1, 1],
   fourUpgrades: 40,
   buffChoices: 3,
@@ -123,13 +128,15 @@ export const T = {
 };
 
 export type BattleKind = 'normal' | 'underboss' | 'boss';
-export const kindOf = (battle: number): BattleKind => (battle === T.lastBattle ? 'boss' : battle % 5 === 0 ? 'underboss' : 'normal');
+export const kindOf = (battle: number): BattleKind => (battle === T.lastBattle ? 'boss' : T.underbosses.includes(battle) ? 'underboss' : 'normal');
 /** Which fifth of the route, 0 to 4. */
-export const partOf = (battle: number): number => Math.min(4, Math.floor((battle - 1) / 3));
+export const partOf = (battle: number): number => Math.min(4, Math.floor((battle - 1) / 2));
 export const row = <R extends readonly number[]>(table: readonly R[], battle: number): R =>
   table.find((r) => battle <= r[0]!) ?? table[table.length - 1]!;
 /** Shop look, 0 (blanket) to 4 (treasury). */
-export const shopStage = (battle: number): number => (battle <= 2 ? 0 : battle <= 5 ? 1 : battle <= 8 ? 2 : battle <= 11 ? 3 : 4);
+export const shopStage = (battle: number): number => (battle <= 2 ? 0 : battle <= 4 ? 1 : battle <= 6 ? 2 : battle <= 8 ? 3 : 4);
+/** A shop after every second battle, and one last shop before the final boss. */
+export const shopAfter = (battle: number): boolean => battle % 2 === 0 || battle === T.lastBattle - 1;
 export const TIERS: readonly Tier[] = ['easy', 'medium', 'elite'];
 
 export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: string }[] = [
@@ -142,7 +149,7 @@ export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: str
 ];
 /** How well the enemy plays: `part` is the fifth of the route, `leg` the run, 1 to 10. Squire enemies slip more. */
 export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number } {
-  const at = Math.min(T.ai.length - 1, part + Math.floor((leg - 1) / 3));
+  const at = Math.min(T.ai.length - 1, part + Math.floor((leg - 1) / 4));
   const l = T.ai[at]!;
   return diff === 0 ? { ...l, noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.12 } : l;
 }

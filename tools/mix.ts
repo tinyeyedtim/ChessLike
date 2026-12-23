@@ -31,9 +31,9 @@ export function mix(k: number, sets?: (i: number) => string[] | null): void {
       run.army = (['k', ...ts] as PT[]).map((t, j) => ({ id: j + 1, t, ups: r.chance(0.5) ? r.shuffle(UPGRADES[t].map((u) => u.id)).slice(0, 1 + r.int(3)) : [] }));
       run.nid = 100;
       run.hp = maxHp(run);
-      run.battle = 1 + r.int(15);
-      if (r.chance(0.4)) run.battle = 15;
-      else if (r.chance(0.4)) run.battle = 5 * (1 + r.int(2));
+      run.battle = 1 + r.int(10);
+      if (r.chance(0.4)) run.battle = 10;
+      else if (r.chance(0.4)) run.battle = r.pick([4, 7]);
       run.boss = r.pick(BOSSES).id;
       const mine = !sets || i % 2 === 0;
       try {

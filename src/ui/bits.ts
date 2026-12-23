@@ -12,7 +12,7 @@ import { settings } from './store';
 export const mySet = (): string => settings.look.set;
 export const pimg = (t: string, set = mySet(), cls = ''): HTMLImageElement => h('img', { class: 'pimg ' + cls, src: pieceUrl(set, t, 'color'), alt: PIECE_NAME[t[0] as PT], draggable: 'false' });
 const TYPE_ICON: Record<string, string> = { Pawn: 'pawn', Pieces: 'flag', Money: 'coin', Health: 'heart', Damage: 'sword', Trick: 'star', Board: 'target', Defense: 'shield', King: 'crown', Movement: 'arrows', Capture: 'bolt' };
-export const TIER = { easy: 'Easy', medium: 'Medium', elite: 'Elite' } as const;
+export const TIER = { easy: 'Easy', medium: 'Medium', elite: 'Elite', legendary: 'Legendary' } as const;
 export const lasts = (l: number | 'run' | 'use'): string => (l === 'run' ? 'Whole run' : l === 'use' ? 'One use' : l === 1 ? '1 battle' : `${l} battles`);
 
 export interface CardOpt { click?: () => void; small?: boolean; left?: number | null; tag?: string; off?: boolean; combo?: boolean; why?: string }
@@ -32,7 +32,7 @@ export function cardEl(id: string, o: CardOpt = {}): HTMLElement {
 export function readCard(id: string, extra: (Node | false | null)[] = []): () => void {
   const c = CARD[id]!;
   const mates = COMBOS.filter((x) => x.includes(id)).map(([a, b]) => CARD[a === id ? b : a]!.name);
-  return modal('', [cardEl(id, { click: () => undefined }), h('p', { class: 'dim' }, `Costs $${PRICE[c.tier]} in the shop.`), mates.length > 0 && h('p', { class: 'dim' }, '✦ Works well with: ' + mates.slice(0, 6).join(', ')), ...extra], { class: 'readcard' });
+  return modal('', [cardEl(id, { click: () => undefined }), h('p', { class: 'dim' }, c.tier === 'legendary' ? 'Legendary. No shop sells it.' : `Costs $${PRICE[c.tier]} in the shop.`), mates.length > 0 && h('p', { class: 'dim' }, '✦ Works well with: ' + mates.slice(0, 6).join(', ')), ...extra], { class: 'readcard' });
 }
 /** Does this card pair up with one the player already has? */
 export function hasMate(run: Run, id: string): boolean {
@@ -42,7 +42,7 @@ export function hasMate(run: Run, id: string): boolean {
 
 export function unitEl(u: Unit, o: { click?: () => void; tag?: string; on?: boolean; off?: boolean } = {}): HTMLElement {
   const el = h('button', { type: 'button', class: `unit${o.on ? ' on' : ''}${o.off ? ' off' : ''}`, 'data-unit': u.id, 'aria-pressed': o.on === undefined ? undefined : String(o.on), 'aria-label': `${PIECE_NAME[u.t]}${u.ups.length ? ' with ' + u.ups.map((x) => UP[x]!.name).join(', ') : ''}` },
-    pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'ups' }, u.ups.map((x) => upSeal(x))), o.tag && h('span', { class: 'ctag' }, o.tag));
+    pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'ups' }, u.ups.map((x) => upSeal(x))), (o.tag || u.guest) && h('span', { class: 'ctag' }, o.tag ?? 'This run'));
   hold(el, () => readPiece(u.t, u.ups));
   el.addEventListener('click', () => (o.click ? o.click() : readPiece(u.t, u.ups)));
   return el;

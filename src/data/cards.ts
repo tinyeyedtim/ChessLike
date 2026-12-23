@@ -1,5 +1,5 @@
 /**
- * All 150 cards. Change names, wording, how long they last and what they need here.
+ * All 150 cards, and 3 legendary ones. Change names, wording, how long they last and what they need here.
  * What each one does is in src/engine (battle effects) and src/run (money, health and shop effects).
  *
  * last: number of battles, 'run' for the whole run, 'use' for one use.
@@ -8,7 +8,7 @@
  * kind 'now': happens at once and never takes a slot.
  * pick: what the player chooses during setup.
  */
-export type Tier = 'easy' | 'medium' | 'elite';
+export type Tier = 'easy' | 'medium' | 'elite' | 'legendary';
 export type CardType = 'Pawn' | 'Pieces' | 'Money' | 'Health' | 'Damage' | 'Trick' | 'Board' | 'Defense' | 'King' | 'Movement' | 'Capture';
 export interface Card {
   id: string;
@@ -197,9 +197,17 @@ c('Royal Marriage', 'King', 'While your king and queen are next to each other, n
 c('Minor Uprising', 'Damage', 'Your knight and bishop checks deal double damage.', 3, 1, { need: 'minor' });
 c('Full House', 'Damage', 'If you start a battle with at least one of every piece, all your checks deal 1 extra damage.', 'run', 0, { need: 'pnbrq' });
 
+// ---------------------------------------------------------------- Legendary. Very rare, never in shops, never for enemies.
+tier = 'legendary';
+prefix = 'l';
+i = 0;
+c('Twin Queens', 'Pieces', 'Two queens join you for the rest of this run. They take no room in your army. If one is captured, she is gone for good.', 'use', 0, { kind: 'now' });
+c('Living Wall', 'Pawn', 'In every battle, pawns fill all the empty squares around your king at the start.', 'run', 0);
+c('Second Dawn', 'King', 'The next time you would lose a battle, your king rises with full health and fights it again.', 'use', 0);
+
 export const CARDS: readonly Card[] = list;
 export const CARD: Readonly<Record<string, Card>> = Object.fromEntries(list.map((x) => [x.id, x]));
-export const PRICE: Record<Tier, number> = { easy: 5, medium: 10, elite: 15 };
+export const PRICE: Record<Tier, number> = { easy: 5, medium: 10, elite: 15, legendary: 30 };
 
 /** Cards that work especially well together. They glow when seen side by side. */
 export const COMBOS: readonly (readonly [string, string])[] = [

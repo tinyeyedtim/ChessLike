@@ -8,7 +8,7 @@ import { play } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
 import {
-  advance, armyLimit, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, cardCount, cardsFull, handLimit, keepLimit, kitPrice, maxHp,
+  advance, armyFull, armyLimit, armySize, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, cardCount, cardsFull, handLimit, keepLimit, kitPrice, maxHp,
   newRun, openSetup, piecePrice, playCard, saveCost, settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeUpgrade,
   whyNot, type Meta, type Run,
 } from '../run/run';
@@ -77,7 +77,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
     if (++guard > 2000) throw new Broken('the run got stuck in ' + run.phase);
     if (run.money < 0 || !Number.isInteger(run.money)) throw new Broken('money is ' + run.money);
     if (run.hp < 1 || run.hp > maxHp(run)) throw new Broken(`run health is ${run.hp} of ${maxHp(run)}`);
-    if (run.army.filter((u) => u.t === 'k').length !== 1 || run.army.length > armyLimit(run)) throw new Broken('army is wrong');
+    if (run.army.filter((u) => u.t === 'k').length !== 1 || armySize(run) > armyLimit(run)) throw new Broken('army is wrong');
     switch (run.phase) {
       case 'map':
         sizes.push(run.army.length);
@@ -127,13 +127,13 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
       case 'bosspiece': {
         const pc = run.reward!.pieceChoices;
         const t = pc.map((_, i) => i).sort((a, b) => VAL[pc[b]!] - VAL[pc[a]!])[0]!;
-        const weak = run.army.filter((u) => u.t !== 'k').sort((a, b) => VAL[a.t] + a.ups.length - VAL[b.t] - b.ups.length)[0];
+        const weak = run.army.filter((u) => u.t !== 'k' && !u.guest).sort((a, b) => VAL[a.t] + a.ups.length - VAL[b.t] - b.ups.length)[0];
         takeBossPiece(run, t, weak?.id);
         break;
       }
       case 'upgrade': {
         const of = Object.entries(run.reward!.offers);
-        if (run.army.length < armyLimit(run) && r.chance(0.6) && takeRecruit(run, meta, 0)) break;
+        if (!armyFull(run) && r.chance(0.6) && takeRecruit(run, meta, 0)) break;
         if (!of.length) takeUpgrade(run, meta, null, null);
         else {
           const [id, list] = r.pick(of);

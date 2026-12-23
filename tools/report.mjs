@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-const L = readFileSync('.tools/runs.jsonl', 'utf8').trim().split('\n').map(JSON.parse);
+const L = readFileSync(process.argv[2] ?? '.tools/runs.jsonl', 'utf8').trim().split('\n').map(JSON.parse);
 const bad = L.filter((r) => r.error);
 const ok = L.filter((r) => !r.error);
 console.log('runs', ok.length, 'errors', bad.length, 'won', ok.filter((r) => r.won).length, ((100 * ok.filter((r) => r.won).length) / ok.length).toFixed(1) + '%');

@@ -58,7 +58,7 @@ export async function dressBattle(run: Run, revealed: boolean): Promise<void> {
   const f = run.foe!;
   const b = theBoard();
   const unknown = f.kind === 'boss' && !run.bossKnown && !revealed;
-  const step = Math.min(0.55, ((run.battle - 1) / 15) * 0.35 + (run.leg - 1) * 0.03);
+  const step = Math.min(0.55, ((run.battle - 1) / 10) * 0.35 + (run.leg - 1) * 0.03);
   const me: SetName = { set: mySet(), inkToo: true };
   if (f.kind === 'boss' && !unknown) {
     const boss = BOSSES.find((x) => x.id === f.who)!;
@@ -935,7 +935,8 @@ export class Battle {
     const go = (): void => {
       shut();
     };
-    const shut = modal(won ? 'Victory' : 'Defeat', [h('p', { class: 'center' }, how), h('div', { class: 'btns' }, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
+    const dawn = !won && o.how !== 'resign' && this.run.active.some((a) => a.id === 'l3');
+    const shut = modal(won ? 'Victory' : dawn ? 'Second Dawn' : 'Defeat', [h('p', { class: 'center' }, dawn ? how + ' But the sun comes up, and so does he. Fight this battle again with full health.' : how), h('div', { class: 'btns' }, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
       class: 'over ' + (won ? 'won' : 'lost'), close: false,
       onClose: () => {
         endBattle(this.run, game.meta);

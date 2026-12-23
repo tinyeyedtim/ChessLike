@@ -140,3 +140,17 @@ The owner beat 5 battles on the first try, but normal battles "felt slow and the
 - **Fair:** no pawn walls or stacked lineups. Same count (plus or minus one) and points as before. About 1 battle in 1,000 is stacked on purpose; it is labeled and pays double.
 - **Found while testing the change:** the first move of a battle can never be checkmate (before, 22 of 400 test setups allowed it). The Avenger, Gambler and Tower Captain no longer hide in fog, because hard hits you can't see coming caused over half of the underboss defeats. Riders bring at most 4 knights. You heal 1 after each normal win. An underboss gives a card and a shop visit. Runs saved before this version can't be continued; chess sets and collection stay.
 - **Owner's second test (2026-12-22):** no recruiting after battle 1. It starts after battle 2. The owner asked how often new pieces should come; a set rhythm was suggested and waits for their answer.
+
+## 10 battles, slower armies, legendary cards (2026-12-22). This beats everything above.
+
+Agreed with the owner:
+- **10 battles per run**, underbosses at 4 and 7, final boss at 10. 10 runs, 100 battles.
+- **Only underbosses make the army bigger**, one piece each, two per run. Army at the start of runs 1 to 7: 4, 6, 8, 10, 12, 14, 16. Full from the end of run 6. The final boss gives his chess set and a buff, no piece.
+- **Recruiting and the shop only replace or swap.** They fill a spot left by a lost piece, or swap one piece for another. They never go over the limit for that point in the run. No recruiting after battle 1.
+- A free card after every win, a shop after every second battle.
+- **3 legendary cards**, very rare, good for the whole run.
+- The owner wants the full build finished before the next test.
+
+Chosen by Claude, the owner may change them:
+- Legendary: 2% each time free cards are offered (about 1 run in 6). Never in shops, never for enemies. The enemy's army does not grow to match them.
+- Twin Queens (two queens join, gone for good if captured), Living Wall (a square of pawns around your king every battle), Second Dawn (once per run, get back up when you would lose).

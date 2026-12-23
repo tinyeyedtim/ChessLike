@@ -14,7 +14,7 @@ export function runWith(card: string, seed: number, foe: boolean): Run {
   const run = newRun(newMeta(), { diff: 0, army: 'start', buff: null, seed });
   run.army = ARMY.map((t, i) => ({ id: i + 1, t, ups: [] }));
   run.nid = 99;
-  run.battle = 11;
+  run.battle = 8;
   openSetup(run);
   if (foe) {
     run.foe!.units = ARMY.slice(1);

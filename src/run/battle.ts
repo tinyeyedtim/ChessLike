@@ -49,11 +49,11 @@ export const worth = (units: readonly Unit[]): number =>
 
 /** Picks enemy pieces that roughly match the player's army. */
 export function matchArmy(r: Rng, army: readonly Unit[], N: number, battle: number, sizeOdds: readonly number[], by = 1): PT[] {
-  const mine = army.filter((u) => u.t !== 'k');
-  const points = Math.max(1, Math.round(worth(army) * by));
+  const mine = army.filter((u) => u.t !== 'k' && !u.guest);
+  const points = Math.max(1, Math.round(worth(mine) * by));
   const gap = points <= T.gapSwitch ? T.gapSmall : T.gapBig;
-  const cap = T.armyByBoard[N]! - 1;
-  const queens = battle > 12 ? 2 : battle > 4 || points >= 12 ? 1 : 0;
+  const cap = T.armyMax - 1;
+  const queens = battle > 8 ? 2 : battle > 3 || points >= 12 ? 1 : 0;
   const myMix = mine.map((u) => u.t).sort().join('');
   let best: PT[] = ['p'];
   let bestGap = Infinity;
@@ -133,14 +133,14 @@ export function planFoe(run: Run): FoePlan {
     if (plan.trait.includes('beggar')) {
       const points = Math.round(units.reduce((n, t) => n + VAL[t], 0));
       // Never more than two pieces ahead of the player. The rest wait at the edge of the page.
-      const pawns = Math.min(points, run.army.length + 1, T.beggarRows * run.N);
+      const pawns = Math.min(points, run.army.filter((u) => !u.guest).length + 1, T.beggarRows * run.N);
       const extra = Math.min(T.beggarExtraHealth, points - pawns);
       plan.hp += extra;
       plan.reserve = points - pawns - extra;
       units = new Array<PT>(pawns).fill('p');
     }
   } else if (kind === 'underboss') {
-    const ub = UNDERBOSSES.find((b) => b.id === run.unders[battle / 5 - 1])!;
+    const ub = UNDERBOSSES.find((b) => b.id === run.unders[T.underbosses.indexOf(battle)])!;
     plan.who = ub.id;
     plan.fog = ub.fog;
     plan.mods = [ub.card];
@@ -155,7 +155,7 @@ export function planFoe(run: Run): FoePlan {
     const all: Unit[] = [{ id: 0, t: 'k', ups: [] }, ...units.map((t, i) => ({ id: i + 1, t, ups: [] }))];
     return fieldArmy(all, [...plan.mods, id], run.N).length - all.length;
   };
-  const late = battle > 6 || units.includes('q');
+  const late = battle > 4 || units.includes('q');
   const add = (tier: 'easy' | 'medium' | 'elite'): void => {
     const pool = CARDS.filter((c) => c.tier === tier && c.boss && !plan.mods.includes(c.id) && CARD_OK(c.id, ['k', ...units], late) && grows(c.id) <= (plan.trait.includes('beggar') ? 0 : 1));
     if (pool.length) plan.mods.push(r.pick(pool).id);
@@ -192,13 +192,13 @@ export function planFoe(run: Run): FoePlan {
     }
   }
   // About as many upgrades as the player's pieces have.
-  const mine = run.army.reduce((n, u) => n + (u.t === 'k' ? 0 : u.ups.length), 0);
+  const mine = run.army.reduce((n, u) => n + (u.t === 'k' || u.guest ? 0 : u.ups.length), 0);
   let give = Math.max(battle >= T.foeUpsFrom ? 1 : 0, Math.round(mine * T.foeUps[run.diff]!) - r.int(2));
   plan.ups = plan.units.map(() => []);
   for (let i = 0; give > 0 && i < 200; i++) {
     const k = r.int(plan.units.length);
     const free = UPGRADES[plan.units[k]!].filter((x) => !plan.ups[k]!.includes(x.id));
-    if (plan.ups[k]!.length >= Math.min(MAX_UPS, 1 + Math.floor(battle / 5)) || !free.length) continue;
+    if (plan.ups[k]!.length >= Math.min(MAX_UPS, 1 + Math.floor(battle / 4)) || !free.length) continue;
     plan.ups[k]!.push(r.pick(free).id);
     give--;
   }
@@ -502,6 +502,20 @@ function tuckIn(field: readonly FieldPiece[], place: Placement, N: number): void
   move(rook.key, N - 3);
 }
 
+/** The empty squares around the player's king. */
+export function livingWall(field: readonly FieldPiece[], place: Placement, N: number): number[] {
+  const k = place[field.find((p) => p.t === 'k')!.key]!;
+  const used = new Set(field.map((p) => place[p.key]));
+  const out: number[] = [];
+  for (const dy of [-1, 0, 1])
+    for (const dx of [-1, 0, 1]) {
+      const x = (k % N) + dx;
+      const y = ((k / N) | 0) + dy;
+      const q = y * N + x;
+      if (x >= 0 && x < N && y >= 0 && y < N / 2 && !used.has(q)) out.push(q);
+    }
+  return out;
+}
 function assemble(
   run: Run, plan: FoePlan, field: readonly FieldPiece[], place: Placement, foe: readonly FieldPiece[], foePlace: Placement, first: Side, r: Rng,
 ): State | null {
@@ -514,6 +528,7 @@ function assemble(
     put.push({ t: p.t, side, sq, ups: p.ups, own: p.own, lent: p.lent });
   };
   for (const p of field) push(p, 0, place[p.key]!);
+  if (mine.includes('l2')) for (const q of livingWall(field, place, N)) push({ key: '', t: 'p', ups: [], own: 0, lent: true }, 0, q);
   for (const p of foe) {
     const sq = flip(foePlace[p.key]!, N);
     if (taken.has(sq)) return null;

@@ -5,7 +5,7 @@ import { kindOf, shopStage, T } from '../data/tuning';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import type { PT } from '../engine/types';
 import {
-  advance, armyLimit, buyCard, buyKit, buyPiece, cardCount, cardPrice, cardsFull, handLimit, hasBuff, keepLimit, kitPrice, maxHp, openSetup, piecePrice, playCard, refreshPrice, refreshShop, saveCost, sellCard, sellValue,
+  advance, armyFull, armyLimit, armySize, buyCard, buyKit, buyPiece, cardCount, cardPrice, cardsFull, handLimit, hasBuff, keepLimit, kitPrice, maxHp, openSetup, piecePrice, playCard, refreshPrice, refreshShop, saveCost, sellCard, sellValue,
   settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeUpgrade, tradeCard, whyNot, type Kit, type Run, type Unit,
 } from '../run/run';
 import { music, sfx } from './audio';
@@ -42,7 +42,7 @@ export function mapView(run: Run, go: Go, menu: Go): void {
     const n = i + 1;
     const kind = kindOf(n);
     const near = n >= run.battle && n <= run.battle + 4;
-    const u = kind === 'underboss' ? UNDERBOSSES.find((x) => x.id === run.unders[n / 5 - 1]) : null;
+    const u = kind === 'underboss' ? UNDERBOSSES.find((x) => x.id === run.unders[T.underbosses.indexOf(n)]) : null;
     const tw = near ? run.twist[n] : undefined;
     const label = kind === 'boss' ? (run.bossKnown ? boss.name : 'Unknown') : u ? (near ? u.name : 'Underboss') : `Battle ${n}`;
     const body = n < run.battle ? icon('sword') : kind === 'boss' ? (run.bossKnown ? pimg('k', boss.id) : h('b', null, '?')) : u ? (near ? pimg('k', u.id) : icon('crown')) : tw ? [icon(TWIST[tw]![1]), h('small', null, n)] : String(n);
@@ -67,7 +67,7 @@ export function mapView(run: Run, go: Go, menu: Go): void {
 export function ownView(run: Run, redraw: Go): void {
   const body = h('div', null);
   const draw = (): void => body.replaceChildren(
-    h('h3', null, `Army ${run.army.length}/${armyLimit(run)}`), h('div', { class: 'units' }, run.army.map((u) => unitEl(u))),
+    h('h3', null, `Army ${armySize(run)}/${armyLimit(run)}`), h('div', { class: 'units' }, run.army.map((u) => unitEl(u))),
     h('h3', null, `In play ${run.active.length}/${slotLimit(run)}`), h('div', { class: 'strip wrap' }, run.active.length ? run.active.map((a) => cardEl(a.copy ?? a.id, { small: true, left: a.left })) : h('p', { class: 'dim' }, 'Nothing in play.')),
     h('h3', null, `Cards ${cardCount(run)}/${handLimit(run)} in all`), h('div', { class: 'strip wrap' }, run.hand.length ? run.hand.map((id) => cardEl(id, { small: true })) : h('p', { class: 'dim' }, 'No cards waiting.')),
     ...(run.buffs.length ? [h('h3', null, 'Buffs'), ...run.buffs.map(buffEl)] : []));
@@ -111,13 +111,13 @@ export function capturedView(run: Run, go: Go, menu: Go): void {
 export function bossPieceView(run: Run, go: Go, menu: Go): void {
   rewardScene(run);
   const rw = run.reward!;
-  const full = run.army.length >= armyLimit(run);
+  const full = armyFull(run);
   let t: number | null = rw.pieceChoices.length === 1 ? 0 : null;
   let out = 0;
   const draw = (): void => {
     page('reward', rewardTop(run, 'Spoils', menu), h('p', { class: 'center' }, rw.pieceChoices.length > 1 ? 'One of his pieces will join you for free. It keeps its upgrades and gets one more.' : `His ${PIECE_NAME[rw.pieceChoices[0]!].toLowerCase()} will join you. It gets an upgrade straight away.`),
       h('div', { class: 'units center' }, rw.pieceChoices.map((x, i) => unitEl({ id: i, t: x, ups: rw.pieceUps[i] ?? [] }, { on: t === i, click: () => { t = i; draw(); } }))),
-      full && [h('p', { class: 'center' }, 'Your army is full. Who makes room?'), h('div', { class: 'units center' }, run.army.filter((u) => u.t !== 'k').map((u) => unitEl(u, { on: out === u.id, click: () => { out = u.id; draw(); } })))],
+      full && [h('p', { class: 'center' }, 'Your army is full. Who makes room?'), h('div', { class: 'units center' }, run.army.filter((u) => u.t !== 'k' && !u.guest).map((u) => unitEl(u, { on: out === u.id, click: () => { out = u.id; draw(); } })))],
       h('div', { class: 'btns stick' }, btn('Take it', () => { if (takeBossPiece(run, t, out)) { sfx('promo'); save(); go(); } }, { class: 'gold', off: t === null || (full && !out), id: 'take' }), btn('No thanks', () => { takeBossPiece(run, null); save(); go(); })));
   };
   draw();
@@ -135,8 +135,8 @@ export function upgradeView(run: Run, go: Go, menu: Go): void {
       save();
       go();
     };
-    if (run.army.length < armyLimit(run)) return done();
-    const shut = modal('Your army is full', [h('p', null, 'Who makes room?'), h('div', { class: 'units' }, run.army.filter((u) => u.t !== 'k').map((u) => unitEl(u, { click: () => { shut(); done(u.id); } })))]);
+    if (!armyFull(run)) return done();
+    const shut = modal('Your army is full', [h('p', null, 'Only underbosses make it bigger. Who gives up a place?'), h('div', { class: 'units' }, run.army.filter((u) => u.t !== 'k' && !u.guest).map((u) => unitEl(u, { click: () => { shut(); done(u.id); } })))]);
   };
   let on = rw.mustUpgrade ?? (ids.length === 1 ? ids[0]! : 0);
   const draw = (): void => {
@@ -215,11 +215,14 @@ export function shopView(run: Run, go: Go, menu: Go, fresh = true): void {
         full ? btn('Trade one in', () => { shut(); sellView(run, () => again(any(MERCHANT_SELL)), i); }, { class: 'gold' }) : btn(`Buy for $${price}`, () => { shut(); bought(buyCard(run, i)); }, { class: 'gold', off: run.money < price, id: 'buy' }), btn('Back', () => shut()))]);
     } }), h('span', { class: 'tagp' + (run.money < price ? ' poor' : '') }, c.sold ? 'Sold' : '$' + price));
   });
-  const full = run.army.length >= armyLimit(run);
+  const full = armyFull(run);
   const units = shop.units.map((u, i) => {
     const price = piecePrice(run, u.t);
-    return h('button', { type: 'button', class: 'ware unit' + (u.sold ? ' sold' : ''), disabled: u.sold, on: { click: () => (full ? toast('Your army is full.') : bought(buyPiece(run, i))) } }, pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'tagp' + (run.money < price ? ' poor' : '') }, u.sold ? 'Sold' : '$' + price));
+    return h('button', { type: 'button', class: 'ware unit' + (u.sold ? ' sold' : ''), disabled: u.sold, on: { click: () => (full && run.money >= price ? swapFor(i, u.t) : bought(buyPiece(run, i))) } }, pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'tagp' + (run.money < price ? ' poor' : '') }, u.sold ? 'Sold' : '$' + price));
   });
+  const swapFor = (i: number, t: PT): void => {
+    const shut = modal('Your army is full', [h('p', null, `Only underbosses make it bigger. Who gives up a place to the ${PIECE_NAME[t].toLowerCase()}?`), h('div', { class: 'units' }, run.army.filter((x) => x.t !== 'k' && !x.guest).map((x) => unitEl(x, { click: () => { shut(); bought(buyPiece(run, i, x.id)); } })))]);
+  };
   const hurt = run.hp < maxHp(run);
   const KIT: [Kit, string, string][] = [['full', 'Full Med Kit', 'Heals you completely'], ['patch', 'Patch Kit', 'Heals 2 or 3'], ['gamble', 'Gamble Kit', 'Heals 1 to 10. Usually 1']];
   const kits = KIT.map(([k, n, tx]) => {
@@ -236,7 +239,7 @@ export function shopView(run: Run, go: Go, menu: Go, fresh = true): void {
   const rp = refreshPrice(run);
   page('shop s' + st, purse(run, menu), h('div', { class: 'merchant' }, h('img', { src: `./art/merchant/${st}.webp`, alt: 'The merchant', class: 'keeper', on: { error: (e: Event) => (e.target as HTMLElement).remove() } }), h('blockquote', null, line)),
     h('h3', null, 'Cards'), h('div', { class: 'strip wrap center' }, cards),
-    h('h3', null, `Pieces (you have ${run.army.length}/${armyLimit(run)})`), h('div', { class: 'strip wrap center' }, units, shop.freePawn && h('button', { type: 'button', class: 'ware unit', on: { click: () => { bought(takeFreePawn(run)); } } }, pimg('p'), h('span', { class: 'uname' }, 'Free pawn'), h('span', { class: 'tagp' }, 'Free'))),
+    h('h3', null, `Pieces (you have ${armySize(run)}/${armyLimit(run)})`), h('div', { class: 'strip wrap center' }, units, shop.freePawn && h('button', { type: 'button', class: 'ware unit', on: { click: () => { bought(takeFreePawn(run)); } } }, pimg('p'), h('span', { class: 'uname' }, 'Free pawn'), h('span', { class: 'tagp' }, 'Free'))),
     h('h3', null, 'Healing'), h('div', { class: 'strip wrap center' }, kits),
     now.length ? [h('h3', null, 'Use a card here'), h('div', { class: 'strip wrap center' }, now.map(({ id, i }) => cardEl(id, { small: true, click: () => {
       const shut = readCard(id, [h('div', { class: 'btns' }, btn('Play', () => { shut(); askChoices(run, i, (ch) => { const m = playCard(run, game.meta, i, ch); sfx('card'); toast(m || CARD[id]!.name + ' is in play'); again(); }); }, { class: 'gold' }), btn('Back', () => shut()))]);

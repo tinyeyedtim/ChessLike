@@ -6,7 +6,7 @@ import { VAL } from '../src/engine/moves';
 import { currentMods, fieldArmy, hanging, openers, riders } from '../src/run/battle';
 import { Rng } from '../src/engine/rng';
 import {
-  advance, beginBattle, buffDue, buffOffer, buyCard, cardCount, cardPrice, cardsFull, endBattle, gainCard, handLimit, keepLimit, loseRun, newMeta, newRun, openSetup, playCard,
+  advance, armyFull, armySize, beginBattle, buyPiece, maxHp, buffDue, buffOffer, buyCard, cardCount, cardPrice, cardsFull, endBattle, gainCard, handLimit, keepLimit, loseRun, newMeta, newRun, openSetup, playCard,
   sellCard, sellValue, settleCaptured, takeBossPiece, takeFreeCard, takeRecruit, takeUpgrade, tradeCard, type Meta, type Run,
 } from '../src/run/run';
 
@@ -25,7 +25,7 @@ function winBattle(run: Run, meta: Meta): void {
   s.hp[0] = Math.max(1, s.hp[0]);
   endBattle(run, meta);
   while (run.phase === 'captured') settleCaptured(run, run.reward!.captured.find((u) => !run.reward!.lost.includes(u))!, false);
-  if (run.phase === 'bosspiece') takeBossPiece(run, run.army.length < 16 ? 0 : null);
+  if (run.phase === 'bosspiece') takeBossPiece(run, !armyFull(run) ? 0 : null);
   if (run.phase === 'upgrade') {
     const o = Object.entries(run.reward!.offers)[0];
     takeUpgrade(run, meta, o ? +o[0] : null, o ? o[1][0]! : null);
@@ -38,11 +38,11 @@ const winRunNow = (run: Run, meta: Meta): void => {
 };
 
 describe('the whole game', () => {
-  test('underbosses are at 5 and 10, and the final boss at 15', () => {
-    const at = (k: string): number[] => Array.from({ length: 15 }, (_, i) => i + 1).filter((b) => kindOf(b) === k);
-    expect(at('underboss')).toEqual([5, 10]);
-    expect(at('boss')).toEqual([15]);
-    expect(at('normal').length).toBe(12);
+  test('underbosses are at 4 and 7, and the final boss at 10', () => {
+    const at = (k: string): number[] => Array.from({ length: 10 }, (_, i) => i + 1).filter((b) => kindOf(b) === k);
+    expect(at('underboss')).toEqual([4, 7]);
+    expect(at('boss')).toEqual([10]);
+    expect(at('normal').length).toBe(7);
   });
   test('ten wins in a row meet all ten bosses, ending with the Last King', { timeout: 60000 }, () => {
     const meta = newMeta();
@@ -54,12 +54,12 @@ describe('the whole game', () => {
       expect(run.buffs.length).toBe(leg - 1);
       expect(new Set(run.buffs).size).toBe(leg - 1);
       expect(run.N).toBe(leg >= 8 && run.army.length >= 10 ? 10 : run.army.length < 8 ? 6 : 8);
-      if (leg > 1) expect(run.army.length).toBeLessThanOrEqual([0, 0, 6, 8, 10, 12, 14, 16, 16, 16, 16][leg]!);
-      expect(Object.keys(run.twist).length).toBe(11);
+      expect([run.army.length, run.room]).toEqual(new Array(2).fill([0, 4, 6, 8, 10, 12, 14, 16, 16, 16, 16][leg]));
+      expect(Object.keys(run.twist).length).toBe(6);
       met.push(run.boss);
       unders.push(...run.unders);
       winRunNow(run, meta);
-      expect(run.army.length).toBeLessThanOrEqual(16);
+      expect(run.army.length).toBe(Math.min(16, 4 + leg * 2));
     }
     expect(met[9]).toBe('mirror');
     expect(new Set(met).size).toBe(BOSSES.length);
@@ -102,14 +102,14 @@ describe('the whole game', () => {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       expect(run.twist[1]).toBe(undefined);
       let was = '';
-      for (let b = 2; b < 15; b++) {
+      for (let b = 2; b < 10; b++) {
         if (kindOf(b) !== 'normal') continue;
         expect(Object.keys(T.twists)).toContain(run.twist[b]);
         expect(run.twist[b]).not.toBe(was);
-        if (b < 6) expect(run.twist[b]).not.toBe('fog');
+        if (b < 5) expect(run.twist[b]).not.toBe('fog');
         was = run.twist[b]!;
       }
-      run.battle = 2 + (i % 3);
+      run.battle = [2, 3, 5][i % 3]!;
       openSetup(run);
       const tw = run.twist[run.battle];
       const s = (beginBattle(run), run.state!);
@@ -120,7 +120,7 @@ describe('the whole game', () => {
   });
   test('enemy cards and upgrades grow with the run and stay close to the player', () => {
     const cards: number[] = [];
-    for (const [battle, own, ups] of [[1, 0, 0], [3, 0, 2], [8, 2, 4], [13, 4, 6], [13, 0, 0]] as const) {
+    for (const [battle, own, ups] of [[1, 0, 0], [3, 0, 2], [6, 2, 4], [9, 4, 6], [9, 0, 0]] as const) {
       let sum = 0;
       for (let i = 0; i < 120; i++) {
         const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i * 3 + 1 });
@@ -178,8 +178,11 @@ describe('the whole game', () => {
     run.money = 5;
     expect(takeRecruit(run, meta, 0)).toBe(false);
     run.money = 6;
-    expect(takeRecruit(run, meta, 0)).toBe(true);
-    expect([run.money, run.army.at(-1)!.t, run.army.at(-1)!.ups, run.phase]).toEqual([0, 'n', ['longlegs'], 'shop']);
+    // The army is full, so somebody has to give up a place.
+    expect(takeRecruit(run, meta, 0)).toBe(false);
+    expect(takeRecruit(run, meta, 0, run.army.find((u) => u.t === 'p')!.id)).toBe(true);
+    expect(run.army.length).toBe(4);
+    expect([run.money, run.army.at(-1)!.t, run.army.at(-1)!.ups, run.phase]).toEqual([0, 'n', ['longlegs'], 'card']);
   });
   test('riders never bring more than four knights, and cost the same points', () => {
     expect(riders(['b', 'b', 'n', 'n', 'n', 'n', 'n', 'p'])).toEqual(['n', 'n', 'n', 'n', 'b', 'b', 'b', 'p']);
@@ -189,7 +192,7 @@ describe('the whole game', () => {
     let n = 0;
     for (let i = 0; i < 20000; i++) {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i * 11 + 1 });
-      run.battle = 4;
+      run.battle = 5;
       openSetup(run);
       if (run.foe!.stacked) n++;
     }
@@ -202,7 +205,7 @@ describe('the whole game', () => {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       const n = 2 + r.int(14);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(i % 9 ? 6 : 7)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
-      run.battle = [1, 6, 9, 14][i % 4]!;
+      run.battle = [1, 5, 6, 9][i % 4]!;
       run.twist = {};
       openSetup(run);
       const foe = run.foe!.units;
@@ -220,7 +223,7 @@ describe('fair numbers', () => {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       run.leg = 1 + (i % 10);
       run.boss = BOSSES[i % 10]!.id;
-      run.battle = [15, 5, 10, 8, 13, 15][i % 6]!;
+      run.battle = [10, 4, 7, 6, 9, 10][i % 6]!;
       run.lastElite = i % 3 ? '' : 'x4';
       const n = 3 + r.int(13);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
@@ -243,7 +246,7 @@ describe('fair starts', () => {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       const n = 4 + r.int(12);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
-      run.battle = 6 + (i % 4);
+      run.battle = [5, 6, 8, 9][i % 4]!;
       run.twist = {};
       openSetup(run);
       beginBattle(run);
@@ -265,7 +268,7 @@ describe('first moves', () => {
     for (let i = 0; i < 400; i++) {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       run.leg = 1 + (i % 10);
-      run.battle = 1 + (i % 15);
+      run.battle = 1 + (i % 10);
       const n = 4 + r.int(Math.min(12, 1 + run.battle));
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
       openSetup(run);
@@ -279,6 +282,77 @@ describe('first moves', () => {
   });
 });
 
+describe('legendary cards', () => {
+  const withCard = (id: string, seed = 5): { run: Run; meta: Meta } => {
+    const meta = newMeta();
+    const run = start(meta, 1, seed);
+    run.hand = [id];
+    playCard(run, meta, 0);
+    return { run, meta };
+  };
+  test('are offered about 2 times in 100, never in shops', () => {
+    let seen = 0;
+    for (let i = 0; i < 6000; i++) {
+      const meta = newMeta();
+      const run = start(meta, 1, i + 1);
+      run.battle = 2;
+      openSetup(run);
+      run.state = { over: { win: 0, how: 'health' }, hp: [10, 0], tn: [5, 5], u: [{}, {}], ps: [], dead: [] } as never;
+      endBattle(run, meta);
+      takeUpgrade(run, meta, null, null);
+      if (run.reward!.freeCards.some((c) => CARD[c]!.tier === 'legendary')) seen++;
+      takeFreeCard(run, meta, null);
+      expect(run.shop!.cards.some((c) => CARD[c.id]!.tier === 'legendary')).toBe(false);
+    }
+    expect(seen / 6000).toBeGreaterThan(0.013);
+    expect(seen / 6000).toBeLessThan(0.028);
+  });
+  test('Twin Queens take no room, are not matched by the enemy, and are gone for good', () => {
+    const { run, meta } = withCard('l1');
+    expect([run.army.filter((u) => u.t === 'q').length, armySize(run), armyFull(run)]).toEqual([2, 4, true]);
+    openSetup(run);
+    expect(run.foe!.units.length).toBeLessThanOrEqual(4);
+    expect(run.foe!.units.reduce((n, u) => n + VAL[u], 0)).toBeLessThanOrEqual(10);
+    beginBattle(run);
+    const s = run.state!;
+    const q = s.ps.find((p) => p.side === 0 && p.t === 'q')!;
+    s.ps.splice(s.ps.indexOf(q), 1);
+    s.b[q.sq] = null;
+    s.dead.push(q);
+    s.over = { win: 0, how: 'health' };
+    endBattle(run, meta);
+    expect(run.phase).toBe('upgrade');
+    expect(run.army.filter((u) => u.t === 'q').length).toBe(1);
+    winRunNow((takeUpgrade(run, meta, null, null), takeFreeCard(run, meta, null), run), meta);
+    expect(meta.carry!.army.some((u) => u.t === 'q')).toBe(false);
+  });
+  test('Living Wall fills every empty square around the king', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const { run } = withCard('l2', seed);
+      openSetup(run);
+      beginBattle(run);
+      const s = run.state!;
+      const k = s.ps.find((p) => p.side === 0 && p.t === 'k')!;
+      for (const p of [k.sq - 1, k.sq + 1, k.sq + s.N - 1, k.sq + s.N, k.sq + s.N + 1])
+        if (Math.abs((p % s.N) - (k.sq % s.N)) <= 1 && p >= 0) expect(s.b[p]?.side).toBe(0);
+      expect(openers(s)).toBeLessThan(1000);
+    }
+  });
+  test('Second Dawn gives one more try at the same battle, once', () => {
+    const { run, meta } = withCard('l3');
+    openSetup(run);
+    const foe = run.foe;
+    for (const end of ['setup', 'over']) {
+      beginBattle(run);
+      run.state!.over = { win: 1, how: 'health' };
+      run.state!.hp[0] = 0;
+      endBattle(run, meta);
+      expect(run.phase).toBe(end);
+      if (end === 'setup') expect([run.hp, run.foe, run.battle, run.active.length]).toEqual([maxHp(run), foe, 1, 0]);
+    }
+  });
+});
+
 describe('cards', () => {
   const shopRun = (): { run: Run; meta: Meta } => {
     const meta = newMeta();
@@ -289,6 +363,7 @@ describe('cards', () => {
     run.state!.over = { win: 0, how: 'health' };
     endBattle(run, meta);
     takeUpgrade(run, meta, null, null);
+    takeFreeCard(run, meta, null);
     expect(run.phase).toBe('shop');
     run.hand = [];
     run.active = [];
@@ -305,6 +380,18 @@ describe('cards', () => {
     expect(buyCard(run, 0)).toBe(false);
     run.buffs = ['b11'];
     expect(handLimit(run)).toBe(10);
+  });
+  test('a full army can only swap, and a lost piece can be replaced', () => {
+    const { run } = shopRun();
+    run.money = 99;
+    expect(armyFull(run)).toBe(true);
+    expect(buyPiece(run, 0)).toBe(false);
+    expect(run.money).toBe(99);
+    expect(buyPiece(run, 0, run.army.find((u) => u.t === 'p')!.id)).toBe(true);
+    expect(run.army.length).toBe(4);
+    run.army.pop();
+    expect(buyPiece(run, 1)).toBe(true);
+    expect(run.army.length).toBe(4);
   });
   test('selling pays half price, throwing away pays nothing, and trading in works when full', () => {
     const { run } = shopRun();
