@@ -16,13 +16,13 @@ export const UNDERBOSSES: readonly Underboss[] = [
   ub('horselord', 'The Horse Lord', 'm12', true, "Knights dug in where bishops can't touch them.", '#b06a2c'),
   ub('deacon', 'The Deacon', 'm11', true, 'Two bishops working the long lines out of the dark.', '#6b4a9c'),
   ub('mason', 'The Mason', 'm16', true, 'Builds walls of pawns that protect each other.', '#4f8a8b'),
-  ub('avenger', 'The Avenger', 'm29', true, 'Take a piece and the next check really hurts.', '#d0762a'),
+  ub('avenger', 'The Avenger', 'm29', false, 'Take a piece and the next check really hurts.', '#d0762a'),
   ub('trapper', 'The Trapper', 'm43', true, 'Somewhere in the fog there is a mine.', '#3f8f56'),
   ub('pikeman', 'The Pikeman', 'm2', false, 'Even his smallest pieces hit hard.', '#3d6fae'),
-  ub('tower', 'The Tower Captain', 'm13', true, 'Rooks that punish every empty column.', '#2f7fc0'),
+  ub('tower', 'The Tower Captain', 'm13', false, 'Rooks that punish every empty column.', '#2f7fc0'),
   ub('runaway', 'The Runaway', 'm26', true, 'Always has one more way out.', '#c86d9a'),
   ub('squatter', 'The Squatter', 'm41', false, 'Takes the middle and dares you to move him.', '#8a6a1f'),
-  ub('gambler', 'The Gambler', 'm30', true, 'Throws pieces away to hit you harder.', '#a3479b'),
+  ub('gambler', 'The Gambler', 'm30', false, 'Throws pieces away to hit you harder.', '#a3479b'),
 ];
 
 export interface Boss {

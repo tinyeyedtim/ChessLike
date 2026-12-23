@@ -48,7 +48,8 @@ export const saveSettings = (): void => write('settings', settings);
 export const game: { meta: Meta; run: Run | null } = { meta: { ...newMeta(), ...read<Partial<Meta>>('meta') }, run: null };
 {
   const r = read<object>('run');
-  if (r) game.run = Run.load(r);
+  // Runs from before the 15-battle version don't fit the new rules. Everything else is kept.
+  if (r && (r as { v?: number }).v === 2) game.run = Run.load(r);
 }
 export function save(): void {
   write('meta', game.meta);
@@ -69,7 +70,7 @@ export function loadBackup(text: string): string {
   if (d?.game !== 'chesslike' || !d.meta || !Array.isArray(d.meta.cards) || !Array.isArray(d.meta.history)) return "That file isn't a Chesslike save.";
   if (d.v !== 1) return 'That save comes from a newer version of the game.';
   game.meta = { ...newMeta(), ...d.meta };
-  game.run = d.run ? Run.load(d.run) : null;
+  game.run = d.run && (d.run as { v?: number }).v === 2 ? Run.load(d.run) : null;
   Object.assign(settings, d.settings);
   save();
   saveSettings();

@@ -6,6 +6,13 @@ START
 3. A black window opens, then the game opens in your browser.
    Keep the black window open while you play. Close it when you're done.
 
+WHAT'S NEW
+- 15 battles in a run, a rook at the start, and a smaller board early on.
+- The map shows what is different about each battle. Click a circle to read it.
+- Enemies have cards, and small gold seals on their pieces are upgrades.
+- After a win you can recruit a piece you captured. It keeps its upgrades.
+- A run you had going starts over, because the rules changed.
+
 TRY THESE (about 20 minutes)
 [ ] Open the book. Do you hear music?
 [ ] New game, Squire, Begin, Go to battle 1.
@@ -14,11 +21,12 @@ TRY THESE (about 20 minutes)
 [ ] Right-click a piece, a card and a fog square. Is it clear what they do?
 [ ] Put the enemy king in check. Does the damage feel good?
 [ ] Win, upgrade a piece, take a card, and visit the shop after battle 2.
+[ ] Capture a piece with a gold seal, win, and recruit it.
 [ ] Reach the first underboss at battle 5.
 [ ] Close the browser in the middle of a fight and start again.
     "Continue" should put you back in the same position.
 
 TELL ME
 - Was anything confusing, ugly, too small or too slow?
-- Did battles take too long? Were they too easy or too hard?
+- Do battles feel faster now, and different from each other? Were they too easy or too hard?
 - If something breaks: what did you just click, and what did you see?

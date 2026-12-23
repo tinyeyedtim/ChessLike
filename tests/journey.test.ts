@@ -3,11 +3,11 @@ import { CARDS, PRICE, CARD } from '../src/data/cards';
 import { BOSSES, BUFFS, UNDERBOSSES } from '../src/data/foes';
 import { kindOf, T } from '../src/data/tuning';
 import { VAL } from '../src/engine/moves';
-import { currentMods, fieldArmy, hanging } from '../src/run/battle';
+import { currentMods, fieldArmy, hanging, openers, riders } from '../src/run/battle';
 import { Rng } from '../src/engine/rng';
 import {
   advance, beginBattle, buffDue, buffOffer, buyCard, cardCount, cardPrice, cardsFull, endBattle, gainCard, handLimit, keepLimit, loseRun, newMeta, newRun, openSetup, playCard,
-  sellCard, sellValue, settleCaptured, takeBossPiece, takeFreeCard, takeUpgrade, tradeCard, type Meta, type Run,
+  sellCard, sellValue, settleCaptured, takeBossPiece, takeFreeCard, takeRecruit, takeUpgrade, tradeCard, type Meta, type Run,
 } from '../src/run/run';
 
 const start = (meta: Meta, diff = 1, seed = 5): Run => {
@@ -25,24 +25,24 @@ function winBattle(run: Run, meta: Meta): void {
   s.hp[0] = Math.max(1, s.hp[0]);
   endBattle(run, meta);
   while (run.phase === 'captured') settleCaptured(run, run.reward!.captured.find((u) => !run.reward!.lost.includes(u))!, false);
-  if (run.phase === 'bosspiece') takeBossPiece(run, run.army.length < 16 ? run.reward!.pieceChoices[0]! : null);
+  if (run.phase === 'bosspiece') takeBossPiece(run, run.army.length < 16 ? 0 : null);
   if (run.phase === 'upgrade') {
     const o = Object.entries(run.reward!.offers)[0];
     takeUpgrade(run, meta, o ? +o[0] : null, o ? o[1][0]! : null);
   }
   if (run.phase === 'card') takeFreeCard(run, meta, null);
-  else if (run.phase === 'shop') advance(run, meta);
+  if ((run.phase as string) === 'shop') advance(run, meta);
 }
 const winRunNow = (run: Run, meta: Meta): void => {
   while (run.phase !== 'won') winBattle(run, meta);
 };
 
 describe('the whole game', () => {
-  test('underbosses are at 5, 10, 15 and 20, and the final boss at 25', () => {
-    const at = (k: string): number[] => Array.from({ length: 25 }, (_, i) => i + 1).filter((b) => kindOf(b) === k);
-    expect(at('underboss')).toEqual([5, 10, 15, 20]);
-    expect(at('boss')).toEqual([25]);
-    expect(at('normal').length).toBe(20);
+  test('underbosses are at 5 and 10, and the final boss at 15', () => {
+    const at = (k: string): number[] => Array.from({ length: 15 }, (_, i) => i + 1).filter((b) => kindOf(b) === k);
+    expect(at('underboss')).toEqual([5, 10]);
+    expect(at('boss')).toEqual([15]);
+    expect(at('normal').length).toBe(12);
   });
   test('ten wins in a row meet all ten bosses, ending with the Last King', { timeout: 60000 }, () => {
     const meta = newMeta();
@@ -53,9 +53,9 @@ describe('the whole game', () => {
       expect(run.leg).toBe(leg);
       expect(run.buffs.length).toBe(leg - 1);
       expect(new Set(run.buffs).size).toBe(leg - 1);
-      expect(run.N).toBe(leg >= 8 ? 10 : 8);
+      expect(run.N).toBe(leg >= 8 && run.army.length >= 10 ? 10 : run.army.length < 8 ? 6 : 8);
       if (leg > 1) expect(run.army.length).toBeLessThanOrEqual([0, 0, 6, 8, 10, 12, 14, 16, 16, 16, 16][leg]!);
-      if (leg === 1) expect(Object.keys(run.twist)).toEqual([]);
+      expect(Object.keys(run.twist).length).toBe(11);
       met.push(run.boss);
       unders.push(...run.unders);
       winRunNow(run, meta);
@@ -97,24 +97,87 @@ describe('the whole game', () => {
     expect(hidden / 4000).toBeGreaterThan(0.035);
     expect(hidden / 4000).toBeLessThan(0.065);
   });
-  test('from run 2, some normal battles have fog or a card', () => {
-    const meta = newMeta();
-    winRunNow(start(meta), meta);
-    let fog = 0;
-    let card = 0;
-    for (let i = 0; i < 60; i++) {
-      const run = start(meta, 1, i + 1);
-      for (const [b, t] of Object.entries(run.twist)) {
-        expect(kindOf(+b)).toBe('normal');
-        run.battle = +b;
-        openSetup(run);
-        if (t === 'fog') expect(run.foe!.fog).toBe(true);
-        else expect(run.foe!.mods).toEqual([t]);
-        t === 'fog' ? fog++ : card++;
+  test('every normal battle after the first has something different, never twice in a row', () => {
+    for (let i = 0; i < 200; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
+      expect(run.twist[1]).toBe(undefined);
+      let was = '';
+      for (let b = 2; b < 15; b++) {
+        if (kindOf(b) !== 'normal') continue;
+        expect(Object.keys(T.twists)).toContain(run.twist[b]);
+        expect(run.twist[b]).not.toBe(was);
+        if (b < 6) expect(run.twist[b]).not.toBe('fog');
+        was = run.twist[b]!;
       }
+      run.battle = 2 + (i % 3);
+      openSetup(run);
+      const tw = run.twist[run.battle];
+      const s = (beginBattle(run), run.state!);
+      if (tw === 'walls') expect(s.walls.length).toBeGreaterThanOrEqual(2);
+      if (tw === 'riders') expect(run.foe!.units).toContain('n');
+      expect(run.foe!.rich).toBe(tw === 'rich');
     }
-    expect(fog).toBeGreaterThan(100);
-    expect(card).toBeGreaterThan(200);
+  });
+  test('enemy cards and upgrades grow with the run and stay close to the player', () => {
+    const cards: number[] = [];
+    for (const [battle, own, ups] of [[1, 0, 0], [3, 0, 2], [8, 2, 4], [13, 4, 6], [13, 0, 0]] as const) {
+      let sum = 0;
+      for (let i = 0; i < 120; i++) {
+        const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i * 3 + 1 });
+        run.battle = battle;
+        run.army = run.army.concat([{ id: 50, t: 'n', ups: [] }, { id: 51, t: 'b', ups: [] }]).map((u, j) => ({ ...u, ups: u.t !== 'k' && j <= ups ? ['x', 'y'].slice(0, Math.ceil(ups / 5)) : [] }));
+        run.active = ['m25', 'm3', 'm31', 'm34'].slice(0, own).map((id) => ({ id, left: null }));
+        const mine = run.army.reduce((n, u) => n + u.ups.length, 0);
+        openSetup(run);
+        const n = currentMods(run, run.foe!).length;
+        sum += n;
+        expect(n).toBeLessThanOrEqual(own + 1);
+        expect(run.foe!.ups.flat().length).toBeLessThanOrEqual(Math.max(1, mine));
+      }
+      cards.push(sum / 120);
+    }
+    expect(cards[0]).toBe(0);
+    expect(cards[1]).toBe(1);
+    expect(cards[2]).toBeGreaterThan(1.2);
+    expect(cards[3]).toBeGreaterThan(2);
+    expect(cards[4]).toBe(1);
+  });
+  test('a recruited piece keeps its upgrades and costs money', () => {
+    const meta = newMeta();
+    const run = start(meta);
+    run.battle = 2;
+    openSetup(run);
+    run.foe!.units = ['n', 'p'];
+    run.foe!.ups = [['longlegs'], []];
+    beginBattle(run);
+    const s = run.state!;
+    const n = s.ps.find((p) => p.side === 1 && p.t === 'n')!;
+    s.ps.splice(s.ps.indexOf(n), 1);
+    s.b[n.sq] = null;
+    s.dead.push(n);
+    s.over = { win: 0, how: 'health' };
+    endBattle(run, meta);
+    expect(run.reward!.recruits).toEqual([{ t: 'n', ups: ['longlegs'], cost: 6 }]);
+    run.money = 5;
+    expect(takeRecruit(run, meta, 0)).toBe(false);
+    run.money = 6;
+    expect(takeRecruit(run, meta, 0)).toBe(true);
+    expect([run.money, run.army.at(-1)!.t, run.army.at(-1)!.ups, run.phase]).toEqual([0, 'n', ['longlegs'], 'shop']);
+  });
+  test('riders never bring more than four knights, and cost the same points', () => {
+    expect(riders(['b', 'b', 'n', 'n', 'n', 'n', 'n', 'p'])).toEqual(['n', 'n', 'n', 'n', 'b', 'b', 'b', 'p']);
+    expect(riders(['b', 'p'])).toEqual(['n', 'p']);
+  });
+  test('about 1 battle in 1,000 is stacked', () => {
+    let n = 0;
+    for (let i = 0; i < 20000; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i * 11 + 1 });
+      run.battle = 4;
+      openSetup(run);
+      if (run.foe!.stacked) n++;
+    }
+    expect(n).toBeGreaterThan(5);
+    expect(n).toBeLessThan(45);
   });
   test('armies stay within one piece and a few points of each other', () => {
     const r = new Rng(3);
@@ -122,7 +185,8 @@ describe('the whole game', () => {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       const n = 2 + r.int(14);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(i % 9 ? 6 : 7)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
-      run.battle = 1 + (i % 4) * 5;
+      run.battle = [1, 6, 9, 14][i % 4]!;
+      run.twist = {};
       openSetup(run);
       const foe = run.foe!.units;
       expect(Math.abs(foe.length + 1 - n)).toBeLessThanOrEqual(1);
@@ -138,9 +202,8 @@ describe('fair numbers', () => {
     for (let i = 0; i < 1500; i++) {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       run.leg = 1 + (i % 10);
-      run.N = run.leg >= 8 ? 10 : 8;
       run.boss = BOSSES[i % 10]!.id;
-      run.battle = [25, 5, 10, 15, 20, 25][i % 6]!;
+      run.battle = [15, 5, 10, 8, 13, 15][i % 6]!;
       run.lastElite = i % 3 ? '' : 'x4';
       const n = 3 + r.int(13);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
@@ -164,6 +227,7 @@ describe('fair starts', () => {
       const n = 4 + r.int(12);
       run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
       run.battle = 6 + (i % 4);
+      run.twist = {};
       openSetup(run);
       beginBattle(run);
       const h = hanging(run.state!);
@@ -173,6 +237,28 @@ describe('fair starts', () => {
     // Picking the first legal layout instead gives 0.62 and 3.8.
     expect(bad / 300).toBeLessThan(0.18);
     expect(points / 300).toBeLessThan(0.7);
+  });
+});
+
+describe('first moves', () => {
+  test('nobody can be checkmated by the very first move', { timeout: 60000 }, () => {
+    const r = new Rng(77);
+    let mates = 0;
+    let slow = 0;
+    for (let i = 0; i < 400; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
+      run.leg = 1 + (i % 10);
+      run.battle = 1 + (i % 15);
+      const n = 4 + r.int(Math.min(12, 1 + run.battle));
+      run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(6)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
+      openSetup(run);
+      const t0 = performance.now();
+      beginBattle(run);
+      slow = Math.max(slow, performance.now() - t0);
+      if (openers(run.state!) >= 1000) mates++;
+    }
+    expect(mates).toBe(0);
+    expect(slow).toBeLessThan(1500);
   });
 });
 

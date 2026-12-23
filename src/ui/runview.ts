@@ -6,7 +6,7 @@ import { PIECE_NAME, UP } from '../data/upgrades';
 import type { PT } from '../engine/types';
 import {
   advance, armyLimit, buyCard, buyKit, buyPiece, cardCount, cardPrice, cardsFull, handLimit, hasBuff, keepLimit, kitPrice, maxHp, openSetup, piecePrice, playCard, refreshPrice, refreshShop, saveCost, sellCard, sellValue,
-  settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeUpgrade, tradeCard, whyNot, type Kit, type Run, type Unit,
+  settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeUpgrade, tradeCard, whyNot, type Kit, type Run, type Unit,
 } from '../run/run';
 import { music, sfx } from './audio';
 import { buffEl, cardEl, hasMate, hearts, pimg, readCard, unitEl, upSeal } from './bits';
@@ -28,6 +28,11 @@ export const money = (n: number): HTMLElement => h('span', { class: 'money' }, i
 export const purse = (run: Run, menu: Go): HTMLElement => h('header', { class: 'purse' }, hearts(run.hp, maxHp(run)), money(run.money),
   h('span', { class: 'dim cardsleft' }, `Cards ${cardCount(run)}/${handLimit(run)}`), btn('☰', menu, { class: 'round', title: 'Menu' }));
 
+/** What makes a normal battle different: name, symbol, explanation. */
+const TWIST: Record<string, [string, string, string]> = {
+  walls: ['Walls', 'wall', 'Walls stand on the board. Nothing can enter them.'], riders: ['Riders', 'horse', 'He brings up to four knights in place of bishops.'],
+  fog: ['Fog', 'fog', 'His side starts in fog.'], rich: ['Rich', 'coin', 'A wealthy enemy. Beating him pays double.'], cards: ['Tricks', 'card', 'He relies on his cards.'],
+};
 // ---------------------------------------------------------------- Map
 export function mapView(run: Run, go: Go, menu: Go): void {
   void setScene('map', { color: 1 });
@@ -40,9 +45,9 @@ export function mapView(run: Run, go: Go, menu: Go): void {
     const u = kind === 'underboss' ? UNDERBOSSES.find((x) => x.id === run.unders[n / 5 - 1]) : null;
     const tw = near ? run.twist[n] : undefined;
     const label = kind === 'boss' ? (run.bossKnown ? boss.name : 'Unknown') : u ? (near ? u.name : 'Underboss') : `Battle ${n}`;
-    const body = n < run.battle ? icon('sword') : kind === 'boss' ? (run.bossKnown ? pimg('k', boss.id) : h('b', null, '?')) : u ? (near ? pimg('k', u.id) : icon('crown')) : tw === 'fog' ? icon('fog') : tw ? icon('card') : String(n);
+    const body = n < run.battle ? icon('sword') : kind === 'boss' ? (run.bossKnown ? pimg('k', boss.id) : h('b', null, '?')) : u ? (near ? pimg('k', u.id) : icon('crown')) : tw ? [icon(TWIST[tw]![1]), h('small', null, n)] : String(n);
     return h('button', {
-      type: 'button', class: `node ${kind}${n < run.battle ? ' done' : n === run.battle ? ' now' : ''}`, 'aria-label': `${label}${n < run.battle ? ', won' : n === run.battle ? ', next' : ''}`,
+      type: 'button', class: `node ${kind}${n < run.battle ? ' done' : n === run.battle ? ' now' : ''}`, 'aria-label': `${label}${tw ? ', ' + TWIST[tw]![0] : ''}${n < run.battle ? ', won' : n === run.battle ? ', next' : ''}`,
       on: { click: () => {
         if (n === run.battle) return go();
         const lines: string[] = [];
@@ -51,8 +56,8 @@ export function mapView(run: Run, go: Go, menu: Go): void {
         else if (u && near) lines.push(u.note, `Card: ${CARD[u.card]!.name}. ${CARD[u.card]!.text}`, u.fog ? 'His side starts in fog.' : 'No fog.');
         else if (u) lines.push('Someone stronger waits here. Come closer to see who.');
         else if (!near) lines.push('Too far ahead to see.');
-        else lines.push(tw === 'fog' ? 'His side starts in fog.' : tw ? `He brings a card: ${CARD[tw]!.name}. ${CARD[tw]!.text}` : 'An ordinary fight.');
-        modal(label, lines.map((x) => h('p', null, x)));
+        else lines.push(tw ? TWIST[tw]![2] : 'An ordinary fight.', ...(n > 1 ? ['You’ll see his cards when you set up.'] : []));
+        modal(label + (tw ? ': ' + TWIST[tw]![0] : ''), lines.map((x) => h('p', null, x)));
       } },
     }, body);
   });
@@ -93,7 +98,7 @@ export function capturedView(run: Run, go: Go, menu: Go): void {
       const u = run.army.find((x) => x.id === on)!;
       if (!settleCaptured(run, on, pay)) return sfx('no');
       sfx(pay ? 'coin' : 'capture');
-      toast(pay ? `Your ${PIECE_NAME[u.t].toLowerCase()} is safe.` : `You let your ${PIECE_NAME[u.t].toLowerCase()} go.`);
+      if (pay) toast(`Your ${PIECE_NAME[u.t].toLowerCase()} is safe.`);
       save();
       go();
     };
@@ -107,13 +112,13 @@ export function bossPieceView(run: Run, go: Go, menu: Go): void {
   rewardScene(run);
   const rw = run.reward!;
   const full = run.army.length >= armyLimit(run);
-  let t: PT | null = rw.pieceChoices.length === 1 ? rw.pieceChoices[0]! : null;
+  let t: number | null = rw.pieceChoices.length === 1 ? 0 : null;
   let out = 0;
   const draw = (): void => {
-    page('reward', rewardTop(run, 'Spoils', menu), h('p', { class: 'center' }, rw.pieceChoices.length > 1 ? 'One of his pieces will join you. It gets an upgrade straight away.' : `His ${PIECE_NAME[rw.pieceChoices[0]!].toLowerCase()} will join you. It gets an upgrade straight away.`),
-      h('div', { class: 'units center' }, rw.pieceChoices.map((x) => h('button', { type: 'button', class: 'unit' + (t === x ? ' on' : ''), on: { click: () => { t = x; draw(); } } }, pimg(x), h('span', { class: 'uname' }, PIECE_NAME[x])))),
+    page('reward', rewardTop(run, 'Spoils', menu), h('p', { class: 'center' }, rw.pieceChoices.length > 1 ? 'One of his pieces will join you for free. It keeps its upgrades and gets one more.' : `His ${PIECE_NAME[rw.pieceChoices[0]!].toLowerCase()} will join you. It gets an upgrade straight away.`),
+      h('div', { class: 'units center' }, rw.pieceChoices.map((x, i) => unitEl({ id: i, t: x, ups: rw.pieceUps[i] ?? [] }, { on: t === i, click: () => { t = i; draw(); } }))),
       full && [h('p', { class: 'center' }, 'Your army is full. Who makes room?'), h('div', { class: 'units center' }, run.army.filter((u) => u.t !== 'k').map((u) => unitEl(u, { on: out === u.id, click: () => { out = u.id; draw(); } })))],
-      h('div', { class: 'btns stick' }, btn('Take it', () => { if (takeBossPiece(run, t, out)) { sfx('promo'); save(); go(); } }, { class: 'gold', off: !t || (full && !out), id: 'take' }), btn('No thanks', () => { takeBossPiece(run, null); save(); go(); })));
+      h('div', { class: 'btns stick' }, btn('Take it', () => { if (takeBossPiece(run, t, out)) { sfx('promo'); save(); go(); } }, { class: 'gold', off: t === null || (full && !out), id: 'take' }), btn('No thanks', () => { takeBossPiece(run, null); save(); go(); })));
   };
   draw();
 }
@@ -121,13 +126,26 @@ export function upgradeView(run: Run, go: Go, menu: Go): void {
   rewardScene(run);
   const rw = run.reward!;
   const ids = Object.keys(rw.offers).map(Number);
+  const recruit = (i: number): void => {
+    const x = rw.recruits[i]!;
+    const done = (out?: number): void => {
+      if (!takeRecruit(run, game.meta, i, out)) return sfx('no');
+      sfx('promo');
+      toast(`The ${PIECE_NAME[x.t].toLowerCase()} joins you.`);
+      save();
+      go();
+    };
+    if (run.army.length < armyLimit(run)) return done();
+    const shut = modal('Your army is full', [h('p', null, 'Who makes room?'), h('div', { class: 'units' }, run.army.filter((u) => u.t !== 'k').map((u) => unitEl(u, { click: () => { shut(); done(u.id); } })))]);
+  };
   let on = rw.mustUpgrade ?? (ids.length === 1 ? ids[0]! : 0);
   const draw = (): void => {
     const u = run.army.find((x) => x.id === on);
-    page('reward', rewardTop(run, 'Upgrade one piece', menu),
+    page('reward', rewardTop(run, rw.recruits.length && !rw.mustUpgrade ? 'Upgrade or recruit' : 'Upgrade one piece', menu),
       rw.mustUpgrade ? '' : h('div', { class: 'units center' }, run.army.map((x) => unitEl(x, { on: on === x.id, off: !rw.offers[x.id], click: () => { if (rw.offers[x.id]) { on = x.id; draw(); } else toast('This one can’t learn more.'); } }))),
-      u ? h('div', { class: 'offers' }, rw.mustUpgrade ? h('div', { class: 'center' }, pimg(u.t, undefined, 'bigp')) : '', rw.offers[on]!.map((id) => h('button', { type: 'button', class: 'offer', 'data-up': id, on: { click: () => { if (takeUpgrade(run, game.meta, on, id)) { sfx('promo'); toast(`${PIECE_NAME[u.t]}: ${UP[id]!.name}`); save(); go(); } } } }, upSeal(id), h('span', null, h('b', null, UP[id]!.name), h('span', null, UP[id]!.text)))))
+      u ? h('div', { class: 'offers' }, rw.mustUpgrade ? h('div', { class: 'center' }, pimg(u.t, undefined, 'bigp')) : '', rw.offers[on]!.map((id) => h('button', { type: 'button', class: 'offer', 'data-up': id, on: { click: () => { if (takeUpgrade(run, game.meta, on, id)) { sfx('promo'); save(); go(); } } } }, upSeal(id), h('span', null, h('b', null, UP[id]!.name), h('span', null, UP[id]!.text)))))
         : h('p', { class: 'center dim' }, ids.length ? 'Tap a piece to see what it could learn.' : 'Every piece is fully trained.'),
+      rw.recruits.length && !rw.mustUpgrade ? [h('h3', null, 'Or recruit a piece you captured. It keeps its upgrades.'), h('div', { class: 'units center' }, rw.recruits.map((x, i) => h('div', { class: 'live' }, unitEl({ id: -1 - i, t: x.t, ups: x.ups }), btn(`Recruit $${x.cost}`, () => recruit(i), { class: 'tiny gold', off: run.money < x.cost }))))] : '',
       h('div', { class: 'btns stick' }, btn(ids.length ? 'Skip' : 'Continue', () => { takeUpgrade(run, game.meta, null, null); save(); go(); }, { id: 'skip' })));
   };
   draw();

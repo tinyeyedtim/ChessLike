@@ -16,6 +16,7 @@ IF IT WON'T OPEN ON THE PHONE
 TRY THESE (about 15 minutes)
 [ ] Open the book. Do you hear music? (Check the silent switch.)
 [ ] Play a battle holding the phone upright, then turn it sideways.
+[ ] Look at the map both ways. Can you read the symbols?
 [ ] Tap a piece, then a square. Then try dragging one.
 [ ] Hold your finger on a piece and on a card to read them.
 [ ] Pinch to zoom in on the board, then tap the magnifier to zoom out.

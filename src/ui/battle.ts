@@ -58,7 +58,7 @@ export async function dressBattle(run: Run, revealed: boolean): Promise<void> {
   const f = run.foe!;
   const b = theBoard();
   const unknown = f.kind === 'boss' && !run.bossKnown && !revealed;
-  const step = Math.min(0.55, ((run.battle - 1) / 25) * 0.35 + (run.leg - 1) * 0.03);
+  const step = Math.min(0.55, ((run.battle - 1) / 15) * 0.35 + (run.leg - 1) * 0.03);
   const me: SetName = { set: mySet(), inkToo: true };
   if (f.kind === 'boss' && !unknown) {
     const boss = BOSSES.find((x) => x.id === f.who)!;
@@ -263,7 +263,7 @@ export class Battle {
     this.el.foe.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
       h('div', { class: 'chips' }, boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
-        f.mods.map((m) => chip(m)), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
+        f.mods.map((m) => chip(m)), f.stacked && h('span', { class: 'chip' }, 'Stacked: pays double'), f.rich && !f.stacked && h('span', { class: 'chip' }, icon('coin'), 'Rich'), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
     this.el.me.replaceChildren(
       h('div', { class: 'who' }, pimg('k', mySet(), 'face'), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
       h('div', { class: 'chips' }, run.active.map((a) => chip(a.copy ?? a.id, a.left ? ` (${a.left})` : '')), run.buffs.length > 0 && h('span', { class: 'chip' }, `${run.buffs.length} buff${run.buffs.length > 1 ? 's' : ''}`)));

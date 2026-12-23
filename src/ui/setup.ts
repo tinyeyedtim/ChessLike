@@ -252,6 +252,7 @@ export class Setup {
       h('div', { class: 'chips' },
         boss ? h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)]) } }, boss.trait) : '',
         mods.map((m) => h('button', { type: 'button', class: 'chip ' + CARD[m]!.tier, on: { click: () => readCard(m) } }, CARD[m]!.name)),
+        f.stacked ? h('span', { class: 'chip' }, 'Stacked: stronger, pays double') : f.rich ? h('span', { class: 'chip' }, icon('coin'), 'Rich: pays double') : '', f.walls ? h('span', { class: 'chip' }, icon('wall'), 'Walls') : '',
         more > 0 || (f.kind === 'boss' && !scout) ? h('span', { class: 'chip' }, mods.length ? 'Other cards: Unknown' : 'Cards: Unknown') : '',
         f.fog ? h('span', { class: 'chip fogchip' }, icon('fog'), 'Fog') : ''),
       h('div', { class: 'lineup', 'aria-label': 'Enemy pieces' }, sees ? (['q', 'r', 'b', 'n', 'p'] as PT[]).filter(count).map((t) => h('span', { class: 'cnt', title: PIECE_NAME[t] }, pimg(t, set), '×' + count(t))) : h('i', { class: 'dim' }, 'His pieces: Unknown')),

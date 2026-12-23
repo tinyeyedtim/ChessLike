@@ -28,7 +28,7 @@ Finish and test each step before the next, and keep the game playable after each
 - [ ] Tap to move, hold to read, danger view, damage preview
 
 ## Step 3: A full run
-- [ ] 25-battle route map, enemy army matching
+- [ ] 15-battle route map, enemy army matching
 - [ ] Money, losing or saving a piece, upgrades shown on pieces
 - [ ] Setup screen, run over screen
 - [ ] Saving after every move, with random rolls
@@ -56,7 +56,7 @@ Finish and test each step before the next, and keep the game playable after each
 
 ## Step 8: Between runs
 - [ ] Winning, carrying pieces, streaks, crowns
-- [ ] 25 character buffs, starting armies, 10 difficulties
+- [ ] 25 character buffs, starting armies, Squire and King
 - [ ] 10 by 10 and 12 by 12 boards with zoom, practice battle
 - [ ] Collection, run history pages, tutorial, save file download and load
 

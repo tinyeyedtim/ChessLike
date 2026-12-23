@@ -1,10 +1,11 @@
 /** Turning a run into a battle: enemy armies, cards that change armies, placing pieces and starting. */
 import { CARD, CARDS } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
-import { T, kindOf, partOf, type BattleKind } from '../data/tuning';
+import { T, kindOf, partOf, row, type BattleKind } from '../data/tuning';
 import { make, type Put } from '../engine/make';
+import { MAX_UPS, UPGRADES } from '../data/upgrades';
 import { attacks, has, inCheck, VAL } from '../engine/moves';
-import { firstLook, status } from '../engine/play';
+import { firstLook, legal, play, status } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { Piece, PT, Side, State } from '../engine/types';
 import { activeIds, maxHp, type Run, type Unit } from './run';
@@ -26,6 +27,12 @@ export interface FoePlan {
   reserve: number;
   first: Side;
   seed: number;
+  /** Upgrades of each unit, in the same order. */
+  ups: string[][];
+  /** Walls on the board, always an even number so both sides face the same. */
+  walls: number;
+  rich: boolean;
+  stacked: boolean;
 }
 
 export interface FieldPiece {
@@ -41,12 +48,12 @@ export const worth = (units: readonly Unit[]): number =>
   units.reduce((n, u) => n + VAL[u.t] + (u.t === 'k' ? 0 : u.ups.length * T.upgradePoints), 0);
 
 /** Picks enemy pieces that roughly match the player's army. */
-export function matchArmy(r: Rng, army: readonly Unit[], N: number, battle: number, sizeOdds: readonly number[]): PT[] {
+export function matchArmy(r: Rng, army: readonly Unit[], N: number, battle: number, sizeOdds: readonly number[], by = 1): PT[] {
   const mine = army.filter((u) => u.t !== 'k');
-  const points = Math.max(1, worth(army));
+  const points = Math.max(1, Math.round(worth(army) * by));
   const gap = points <= T.gapSwitch ? T.gapSmall : T.gapBig;
   const cap = T.armyByBoard[N]! - 1;
-  const queens = battle > 20 ? 2 : battle > 5 || points >= 12 ? 1 : 0;
+  const queens = battle > 12 ? 2 : battle > 4 || points >= 12 ? 1 : 0;
   const myMix = mine.map((u) => u.t).sort().join('');
   let best: PT[] = ['p'];
   let bestGap = Infinity;
@@ -110,11 +117,12 @@ export function planFoe(run: Run): FoePlan {
   const kind = kindOf(battle);
   const part = partOf(battle);
   const up = Math.floor((run.leg - 1) / T.runsPerHealth);
-  let units = matchArmy(r, run.army, run.N, battle, T.sizeOdds);
+  const stacked = kind === 'normal' && battle > 3 && r.chance(T.stacked);
+  let units = matchArmy(r, run.army, run.N, battle, T.sizeOdds, stacked ? T.stackedBy : 1);
   const plan: FoePlan = {
     battle, kind, who: '', units, mods: [], queue: [], roll: r.weigh(T.modOdds) - 1, cap: 0, trait: [], fog: false, reserve: 0,
     hp: (kind === 'boss' ? T.bossHealth : kind === 'underboss' ? T.underbossHealth[part]! : T.normalHealth[part]!) + up,
-    first: r.chance(0.5) ? 0 : 1, seed: 0,
+    first: r.chance(0.5) ? 0 : 1, seed: 0, ups: [], walls: 0, rich: stacked, stacked,
   };
 
   if (kind === 'boss') {
@@ -132,7 +140,7 @@ export function planFoe(run: Run): FoePlan {
       units = new Array<PT>(pawns).fill('p');
     }
   } else if (kind === 'underboss') {
-    const ub = UNDERBOSSES.find((b) => b.id === run.unders[part])!;
+    const ub = UNDERBOSSES.find((b) => b.id === run.unders[battle / 5 - 1])!;
     plan.who = ub.id;
     plan.fog = ub.fog;
     plan.mods = [ub.card];
@@ -147,7 +155,7 @@ export function planFoe(run: Run): FoePlan {
     const all: Unit[] = [{ id: 0, t: 'k', ups: [] }, ...units.map((t, i) => ({ id: i + 1, t, ups: [] }))];
     return fieldArmy(all, [...plan.mods, id], run.N).length - all.length;
   };
-  const late = battle > 10 || units.includes('q');
+  const late = battle > 6 || units.includes('q');
   const add = (tier: 'easy' | 'medium' | 'elite'): void => {
     const pool = CARDS.filter((c) => c.tier === tier && c.boss && !plan.mods.includes(c.id) && CARD_OK(c.id, ['k', ...units], late) && grows(c.id) <= (plan.trait.includes('beggar') ? 0 : 1));
     if (pool.length) plan.mods.push(r.pick(pool).id);
@@ -155,9 +163,19 @@ export function planFoe(run: Run): FoePlan {
   if (kind === 'normal') {
     const tw = run.twist[battle];
     if (tw === 'fog') plan.fog = true;
-    else if (tw) {
-      plan.mods.push(tw);
-      plan.units = units = fitNeed(CARD[tw]!.need, units);
+    if (tw === 'rich') plan.rich = true;
+    if (tw === 'walls') plan.walls = run.N > 6 ? 4 : 2;
+    if (tw === 'riders') plan.units = units = riders(units);
+    const [, lo, hi] = row(T.foeCards, battle);
+    plan.cap = lo + r.int(hi - lo + 1);
+    if (plan.cap) plan.cap += Math.floor((run.leg - 1) / T.runsPerCard) - (run.diff === 0 && plan.cap > 1 ? 1 : 0);
+    // Never more than one above what the player has.
+    plan.roll = 1;
+    const odds = row(T.foeTiers, battle);
+    while (plan.mods.length < Math.min(5, plan.cap)) {
+      const before = plan.mods.length;
+      add((['easy', 'medium', 'elite'] as const)[r.weigh([odds[1], odds[2], odds[3]])]!);
+      if (plan.mods.length === before) break;
     }
   } else {
     // Fill the whole queue now. How much of it he uses depends on the cards the player has active.
@@ -173,6 +191,17 @@ export function planFoe(run: Run): FoePlan {
       if (plan.mods.length === before) break;
     }
   }
+  // About as many upgrades as the player's pieces have.
+  const mine = run.army.reduce((n, u) => n + (u.t === 'k' ? 0 : u.ups.length), 0);
+  let give = Math.max(battle >= T.foeUpsFrom ? 1 : 0, Math.round(mine * T.foeUps[run.diff]!) - r.int(2));
+  plan.ups = plan.units.map(() => []);
+  for (let i = 0; give > 0 && i < 200; i++) {
+    const k = r.int(plan.units.length);
+    const free = UPGRADES[plan.units[k]!].filter((x) => !plan.ups[k]!.includes(x.id));
+    if (plan.ups[k]!.length >= Math.min(MAX_UPS, 1 + Math.floor(battle / 5)) || !free.length) continue;
+    plan.ups[k]!.push(r.pick(free).id);
+    give--;
+  }
   plan.queue = plan.mods;
   plan.mods = currentMods(run, plan);
   plan.seed = r.int(2 ** 31);
@@ -182,10 +211,14 @@ export function planFoe(run: Run): FoePlan {
 
 /** The modifiers this enemy has right now, given the cards the player has active. */
 export function currentMods(run: Run, plan: FoePlan): string[] {
-  if (plan.kind === 'normal') return plan.queue;
   return plan.queue.slice(0, Math.min(plan.cap, Math.max(1, playerMods(run) + plan.roll)));
 }
 
+/** Bishops become knights, and knights beyond the limit become bishops. The points stay the same. */
+export function riders(units: readonly PT[]): PT[] {
+  let n = 0;
+  return fitNeed('n', units.map((t) => (t === 'b' || t === 'n' ? (n++ < T.maxRiders ? 'n' : 'b') : t)));
+}
 function fitNeed(need: string | undefined, units: PT[]): PT[] {
   if (!need || meets(need, units, true)) return units;
   const out = units.slice().sort((a, b) => VAL[a] - VAL[b]);
@@ -242,8 +275,8 @@ export function fieldArmy(units: readonly Unit[], cards: readonly string[], N: n
   if (on('x26') && count('q') > 0) lend('q');
   if (on('m1')) lend('p', count('p'));
   if (on('x5')) lend('p', count('p'));
-  // Never more than three rows of pieces.
-  const cap = 3 * N;
+  // Never more than three rows of pieces, or two on the small board.
+  const cap = N > 6 ? 3 * N : 2 * N;
   while (list.length > cap) {
     const i = list.findLastIndex((p) => p.lent);
     if (i < 0) break;
@@ -365,7 +398,7 @@ export function startBattle(run: Run, plan: FoePlan, placeIn?: Placement): Start
   for (const p of field) if (place[p.key] === undefined) Object.assign(place, autoPlace(r, field, mine, N));
   if (mine.includes('e29')) tuckIn(field, place, N);
 
-  const foeUnits: Unit[] = [{ id: 0, t: 'k', ups: [] }, ...plan.units.map((t, i) => ({ id: i + 1, t, ups: [] }))];
+  const foeUnits: Unit[] = [{ id: 0, t: 'k', ups: [] }, ...plan.units.map((t, i) => ({ id: i + 1, t, ups: plan.ups[i] ?? [] }))];
   const foeField = fieldArmy(foeUnits, plan.mods, N);
   if (plan.trait.includes('twins') || plan.trait.includes('puppet')) foeField.push({ key: 'K2', t: 'k', ups: [], own: 0, lent: true });
 
@@ -385,16 +418,22 @@ export function startBattle(run: Run, plan: FoePlan, placeIn?: Placement): Start
     if (!s) continue;
     last = s;
     if (fine(s)) {
-      const n = hanging(s);
+      let n = hanging(s);
+      if (n < risk) {
+        begin(s);
+        n += openers(s);
+      }
       if (n < risk) {
         risk = n;
         calm = s;
       }
-      if (n === 0 || ++good >= T.fairTries || i > 240) return { state: begin(calm!), place };
-    } else if (calm && i > 240) return { state: begin(calm), place };
+      if (n === 0 || (++good >= T.fairTries && risk < 1000)) return { state: calm!, place };
+    }
+    if (calm && risk < 1000 && i > 240) return { state: calm, place };
     // Late tries also nudge the player's own pieces along their rows.
     if (i > 250) Object.assign(place, autoPlace(r, field, mine, N, 2));
   }
+  if (calm) return { state: calm, place };
   // Practically unreachable. Clear the checking pieces off the lines rather than start in check.
   const s = last!;
   for (const p of s.ps.slice())
@@ -418,6 +457,21 @@ function fine(s: State): boolean {
   return !inCheck(s, 0) && !inCheck(s, 1);
 }
 
+/** How dangerous the very first move is, for either side: 1000 if it could be checkmate, a little if it could be check. */
+export function openers(s: State): number {
+  let n = 0;
+  for (const side of [0, 1] as const) {
+    const t: State = { ...s, turn: side };
+    let check = false;
+    for (const m of legal(t)) {
+      const z = play(t, m);
+      if (z.over?.win === side) return 1000;
+      if (inCheck(z, side === 0 ? 1 : 0)) check = true;
+    }
+    if (check) n += T.openingCheck;
+  }
+  return n;
+}
 /** What each side could really lose to a first move, in points. A guarded piece only counts if the attacker is worth less. */
 export function hanging(s: State): number {
   let n = 0;
@@ -480,6 +534,12 @@ function assemble(
   if (plan.trait.includes('puppet')) {
     const ks = s.ps.filter((p) => p.side === 1 && p.t === 'k');
     if (ks.length > 1) ks[r.int(2)]!.fake = true;
+  }
+  for (let i = 0; i < 60 && s.walls.length < plan.walls; i++) {
+    // Walls come in pairs, one for each side, so nobody has the better ground.
+    const q = (Math.floor(N / 2) - 1 - (N > 6 ? r.int(2) : 0)) * N + r.int(N);
+    const o = N * N - 1 - q;
+    if (!s.b[q] && !s.b[o] && !s.walls.includes(q)) s.walls = [...s.walls, q, o];
   }
   for (const side of [0, 1] as const) {
     const ofType = (t: PT): Piece[] => s.ps.filter((p) => p.side === side && p.t === t);

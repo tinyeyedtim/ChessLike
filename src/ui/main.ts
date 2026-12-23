@@ -23,6 +23,7 @@ function route(): void {
   live = null;
   const old = document.getElementById('toasts')!;
   while (old.children.length > 1) old.firstChild!.remove();
+  old.querySelectorAll('.big, .dmg').forEach((x) => x.remove());
   const run = game.run;
   if (run?.phase !== 'battle' && run?.phase !== 'setup') theBoard().show(false);
   if (!run) return menuView(route);

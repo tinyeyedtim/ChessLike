@@ -1,7 +1,7 @@
 /** A whole run: army, money, health, cards, rewards, shop. Plus what is kept for good. */
 import { CARD, CARDS, COMBOS, PRICE, type Card, type Tier } from '../data/cards';
 import { BOSSES, BUFFS, UNDERBOSSES } from '../data/foes';
-import { ARMIES, T, TIERS, kindOf, partOf, row, type BattleKind } from '../data/tuning';
+import { ARMIES, T, TIERS, kindOf, row, type BattleKind } from '../data/tuning';
 import { MAX_UPS, UPGRADES } from '../data/upgrades';
 import { VAL } from '../engine/moves';
 import { Rng } from '../engine/rng';
@@ -37,6 +37,10 @@ export interface Reward {
   saved: number[];
   unlocked: string[];
   pieceChoices: PT[];
+  /** Upgrades each of those pieces keeps. */
+  pieceUps: string[][];
+  /** Captured enemy pieces that can be recruited in place of an upgrade. */
+  recruits: { t: PT; ups: string[]; cost: number }[];
   /** Upgrade choices for each unit, rolled once. */
   offers: Record<number, string[]>;
   /** Set when the upgrade must go to this new piece. */
@@ -66,7 +70,7 @@ export interface Stats {
 }
 
 export class Run {
-  v = 1;
+  v = 2;
   rng = 1;
   seed = 1;
   diff = 0;
@@ -88,7 +92,7 @@ export class Run {
   /** The final boss, and whether the player knows who he is. */
   boss = '';
   bossKnown = true;
-  /** What makes a normal battle different: 'fog' or an enemy card, by battle number. */
+  /** What makes a normal battle different: walls, riders, fog, rich or cards, by battle number. */
   twist: Record<number, string> = {};
   unders: string[] = [];
   seen: string[] = [];
@@ -198,6 +202,12 @@ export function buffOffer(meta: Meta, r: Rng): string[] {
   return r.shuffle(BUFFS.map((b) => b.id).filter((b) => !meta.carry!.buffs.includes(b))).slice(0, T.buffChoices);
 }
 
+/** The board grows with the army. Bosses and underbosses never use the small one. */
+export function boardFor(run: Run): number {
+  if (run.leg >= T.bigBoardFrom && run.army.length >= T.bigBoardArmy) return 10;
+  return kindOf(run.battle) === 'normal' && run.army.length < T.smallBoardUntil ? 6 : 8;
+}
+
 export function newRun(meta: Meta, o: StartOptions): Run {
   const run = new Run();
   const r = new Rng(o.seed);
@@ -221,7 +231,7 @@ export function newRun(meta: Meta, o: StartOptions): Run {
     const list = (ARMIES.find((a) => a.id === o.army) ?? ARMIES[0]!).pieces;
     run.army = list.map((t) => ({ id: run.nid++, t, ups: [] }));
   }
-  run.N = run.leg >= T.bigBoardFrom ? 10 : 8;
+  run.N = boardFor(run);
   if (hasBuff(run, 'b8')) run.money += 15;
   if (hasBuff(run, 'b14'))
     run.army = run.army.map((u) => {
@@ -230,16 +240,14 @@ export function newRun(meta: Meta, o: StartOptions): Run {
     });
   run.boss = meta.order[run.leg - 1] ?? 'mirror';
   run.bossKnown = r.f() * 100 >= T.unknownBoss;
-  if (meta.unders.length < 4) meta.unders = r.shuffle(UNDERBOSSES.map((u) => u.id));
-  run.unders = meta.unders.splice(0, 4);
-  if (run.leg > 1) {
-    const pool = CARDS.filter((x) => x.tier === 'easy' && x.boss && x.need !== 'late').map((x) => x.id);
-    for (let b = 1; b < T.lastBattle; b++) {
-      if (kindOf(b) !== 'normal') continue;
-      const roll = r.f() * 100;
-      if (roll < T.twistFog) run.twist[b] = 'fog';
-      else if (roll < T.twistFog + T.twistCard) run.twist[b] = r.pick(pool);
-    }
+  if (meta.unders.length < 2) meta.unders = r.shuffle(UNDERBOSSES.map((u) => u.id));
+  run.unders = meta.unders.splice(0, 2);
+  let was = '';
+  for (let b = 2; b < T.lastBattle; b++) {
+    if (kindOf(b) !== 'normal') continue;
+    const names = Object.keys(T.twists).filter((k) => k !== was && (k !== 'fog' || run.leg > 1 || b >= T.fogFrom));
+    was = names[r.weigh(names.map((k) => T.twists[k]!))]!;
+    run.twist[b] = was;
   }
   run.rng = r.s;
   run.hp = maxHp(run);
@@ -258,7 +266,7 @@ const types = (run: Run): PT[] => run.army.map((u) => u.t);
 export function useful(run: Run, card: Card): boolean {
   if (card.id === 'e6') return run.hand.some((h) => h !== 'e6');
   if (card.id === 'x41') return copyTarget(run) !== '';
-  if (card.id === 'e39') return run.battle >= 10;
+  if (card.id === 'e39') return run.battle >= 6;
   if (card.id === 'm10') return meets('minor', types(run), true);
   if (card.last === 'run' && (isOn(run, card.id) || run.active.some((a) => a.id === card.id))) return false;
   if (card.last === 'run' && run.hand.includes(card.id)) return false;
@@ -266,8 +274,8 @@ export function useful(run: Run, card: Card): boolean {
   if (card.id === 'x3' && types(run).filter((t) => t === 'b').length >= 3) return false;
   if (card.id === 'x4' && types(run).filter((t) => t === 'n').length >= 3) return false;
   if (card.id === 'e29' && run.army.length < 3) return false;
-  if (card.id === 'x42' || card.id === 'm32') return run.battle < 20;
-  return meets(card.need, types(run), run.battle >= 10);
+  if (card.id === 'x42' || card.id === 'm32') return run.battle < 10;
+  return meets(card.need, types(run), run.battle >= 6);
 }
 export function copyTarget(run: Run): string {
   const id = run.lastCard;
@@ -426,7 +434,10 @@ const earn = (run: Run, n: number): void => {
 // ---------------------------------------------------------------- Battle
 
 export function openSetup(run: Run): void {
-  if (!run.foe || run.foe.battle !== run.battle) run.foe = planFoe(run);
+  if (!run.foe || run.foe.battle !== run.battle) {
+    run.N = boardFor(run);
+    run.foe = planFoe(run);
+  }
   run.phase = 'setup';
 }
 /** Boss modifiers depend on the cards the player has active, so they are settled here. */
@@ -463,7 +474,7 @@ export function endBattle(run: Run, meta: Meta): void {
     if (!meta.foes.includes(plan.who)) meta.foes.push(plan.who);
   }
   const rw: Reward = {
-    battle: run.battle, kind, money: [], heals: [], captured: [], stake: 0, lost: [], saved: [], unlocked: [], pieceChoices: [],
+    battle: run.battle, kind, money: [], heals: [], captured: [], stake: 0, lost: [], saved: [], unlocked: [], pieceChoices: [], pieceUps: [], recruits: [],
     offers: {}, freeCards: [], how: s.over!.how,
   };
   const pay = (why: string, n: number): void => {
@@ -475,6 +486,7 @@ export function endBattle(run: Run, meta: Meta): void {
   // 1. Money
   const base = T.pay[kind];
   pay('Victory', base);
+  if (plan.rich) pay(plan.stacked ? 'Beat the odds' : 'Rich enemy', base);
   if (isOn(run, 'x40') && rw.how === 'checkmate') pay(CARD.x40!.name, base);
   if (hasBuff(run, 'b9')) pay('Golden Crown', 2);
   if (isOn(run, 'e19')) pay(CARD.e19!.name, CARD.e19!.n!);
@@ -491,6 +503,13 @@ export function endBattle(run: Run, meta: Meta): void {
     rw.money.push([CARD.m35!.name, -due]);
   }
   // 2. Captured pieces
+  const taken = s.dead.filter((p) => p.side === 1 && p.base !== 'k' && !p.lent).sort((a, b) => VAL[b.base] + b.ups.length - VAL[a.base] - a.ups.length);
+  const kinds = new Set<string>();
+  const won4 = taken.filter((p) => {
+    const k = p.base + p.ups.join();
+    return !kinds.has(k) && kinds.add(k);
+  }).slice(0, 4).map((p) => ({ t: p.base, ups: p.ups.slice(), cost: T.recruit[p.base] + p.ups.length }));
+  if (kind === 'normal') rw.recruits = won4;
   const dead = s.dead.filter((p) => p.side === 0 && p.own && !s.ps.some((q) => q.own === p.own && q.side === 0));
   rw.captured = [...new Set(dead.map((p) => p.own))].filter((id) => run.army.some((u) => u.id === id));
   rw.stake = rw.captured.length === 0 ? 0 : 1;
@@ -498,6 +517,7 @@ export function endBattle(run: Run, meta: Meta): void {
   if (hasBuff(run, 'b7')) healRun(run, 1, "Healer's Touch", rw.heals);
   if (isOn(run, 'e8')) healRun(run, CARD.e8!.n!, CARD.e8!.name, rw.heals);
   if (isOn(run, 'm31') && !s.dead.some((p) => p.side === 0)) healRun(run, CARD.m31!.n!, CARD.m31!.name, rw.heals);
+  if (kind === 'normal') healRun(run, T.winHeal, 'A night’s rest', rw.heals);
   if (kind === 'underboss') {
     healRun(run, T.bossHeal, 'Beating an underboss', rw.heals);
     if (isOn(run, 'm32')) healRun(run, CARD.m32!.n!, CARD.m32!.name, rw.heals);
@@ -535,9 +555,15 @@ export function endBattle(run: Run, meta: Meta): void {
   }
   if (kind === 'underboss') {
     const r = new Rng(run.rng);
-    const p = partOf(run.battle);
-    const base: PT = p < 2 ? (r.chance(0.5) ? 'n' : 'b') : p < 3 ? 'r' : 'q';
-    rw.pieceChoices = hasBuff(run, 'b23') ? (p < 2 ? ['n', 'b', 'p'] : p < 3 ? ['r', 'n', 'b'] : ['q', 'r', 'b']) : [base];
+    const early = run.battle < 10;
+    const base: PT = early ? (r.chance(0.5) ? 'n' : 'b') : 'r';
+    rw.pieceChoices = hasBuff(run, 'b23') ? (early ? ['n', 'b', 'p'] : ['r', 'n', 'b']) : [base];
+    rw.pieceUps = rw.pieceChoices.map(() => []);
+    // His captured pieces can join for nothing.
+    for (const x of won4) {
+      rw.pieceChoices.push(x.t);
+      rw.pieceUps.push(x.ups);
+    }
     run.rng = r.s;
     unlockArmy(meta, rw, 'bishop');
   }
@@ -591,8 +617,9 @@ export function settleCaptured(run: Run, unit: number, pay: boolean): boolean {
 const afterCaptured = (run: Run): Phase => (run.reward!.kind === 'underboss' ? 'bosspiece' : 'upgrade');
 
 /** Take the piece an underboss leaves behind. Give up `release` if the army is full. */
-export function takeBossPiece(run: Run, t: PT | null, release?: number): boolean {
+export function takeBossPiece(run: Run, pick: number | null, release?: number): boolean {
   const rw = run.reward!;
+  const t = pick === null ? null : rw.pieceChoices[pick];
   if (t) {
     if (run.army.length >= armyLimit(run)) {
       const out = run.army.find((u) => u.id === release && u.t !== 'k');
@@ -600,8 +627,9 @@ export function takeBossPiece(run: Run, t: PT | null, release?: number): boolean
       run.army = run.army.filter((u) => u !== out);
     }
     const id = run.nid++;
-    run.army.push({ id, t, ups: [] });
-    rw.mustUpgrade = id;
+    const ups = rw.pieceUps[pick!] ?? [];
+    run.army.push({ id, t, ups });
+    if (ups.length < MAX_UPS) rw.mustUpgrade = id;
   }
   run.phase = 'upgrade';
   rollOffers(run);
@@ -630,8 +658,22 @@ export function takeUpgrade(run: Run, meta: Meta, unit: number | null, up: strin
   nextAfterUpgrade(run, meta);
   return true;
 }
+/** Pay for a captured enemy piece in place of an upgrade. It keeps its own. */
+export function takeRecruit(run: Run, meta: Meta, i: number, release?: number): boolean {
+  const x = run.reward!.recruits[i];
+  if (!x || run.money < x.cost) return false;
+  if (run.army.length >= armyLimit(run)) {
+    const out = run.army.find((u) => u.id === release && u.t !== 'k');
+    if (!out) return false;
+    run.army = run.army.filter((u) => u !== out);
+  }
+  run.money -= x.cost;
+  run.army.push({ id: run.nid++, t: x.t, ups: x.ups });
+  nextAfterUpgrade(run, meta);
+  return true;
+}
 function nextAfterUpgrade(run: Run, meta: Meta): void {
-  if (run.battle % 2 === 1) {
+  if (run.battle % 2 === 1 || kindOf(run.battle) !== 'normal') {
     const got: string[] = [];
     const odds = row(T.freeTiers, run.battle);
     for (let i = 0; i < T.freeChoices; i++) {
@@ -649,7 +691,11 @@ function nextAfterUpgrade(run: Run, meta: Meta): void {
 export function takeFreeCard(run: Run, meta: Meta, id: string | null): boolean {
   if (id && !run.reward!.freeCards.includes(id)) return false;
   if (id && !gainCard(run, id)) return false;
-  advance(run, meta);
+  if (kindOf(run.battle) === 'underboss') {
+    // An underboss is worth a card and a visit to the shop.
+    run.shop = openShop(run, meta);
+    run.phase = 'shop';
+  } else advance(run, meta);
   return true;
 }
 export function advance(run: Run, meta: Meta): void {
@@ -849,12 +895,12 @@ export function practiceRun(seed: number, N = 10): Run {
   run.N = N;
   const list: PT[] = ['k', 'q', 'r', 'r', 'b', 'b', 'n', 'n', ...new Array<PT>(8).fill('p')];
   run.army = list.map((t) => ({ id: run.nid++, t, ups: [] }));
-  run.battle = 11;
+  run.battle = 7;
   run.hp = maxHp(run);
   run.rng = r.s;
   run.foe = {
-    battle: 11, kind: 'normal', who: '', units: list.slice(1), mods: [], queue: [], roll: 0, cap: 0, trait: [], fog: false, hp: 10, reserve: 0,
-    first: r.chance(0.5) ? 0 : 1, seed: r.int(2 ** 31),
+    battle: 7, kind: 'normal', who: '', units: list.slice(1), mods: [], queue: [], roll: 0, cap: 0, trait: [], fog: false, hp: 10, reserve: 0,
+    first: r.chance(0.5) ? 0 : 1, seed: r.int(2 ** 31), ups: [], walls: 0, rich: false, stacked: false,
   };
   run.phase = 'setup';
   return run;

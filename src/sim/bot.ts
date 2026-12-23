@@ -9,7 +9,7 @@ import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
 import {
   advance, armyLimit, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, cardCount, cardsFull, handLimit, keepLimit, kitPrice, maxHp,
-  newRun, openSetup, piecePrice, playCard, saveCost, settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeUpgrade,
+  newRun, openSetup, piecePrice, playCard, saveCost, settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeUpgrade,
   whyNot, type Meta, type Run,
 } from '../run/run';
 
@@ -123,13 +123,15 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
         break;
       }
       case 'bosspiece': {
-        const t = run.reward!.pieceChoices.slice().sort((a, b) => VAL[b] - VAL[a])[0]!;
+        const pc = run.reward!.pieceChoices;
+        const t = pc.map((_, i) => i).sort((a, b) => VAL[pc[b]!] - VAL[pc[a]!])[0]!;
         const weak = run.army.filter((u) => u.t !== 'k').sort((a, b) => VAL[a.t] + a.ups.length - VAL[b.t] - b.ups.length)[0];
         takeBossPiece(run, t, weak?.id);
         break;
       }
       case 'upgrade': {
         const of = Object.entries(run.reward!.offers);
+        if (run.army.length < armyLimit(run) && r.chance(0.6) && takeRecruit(run, meta, 0)) break;
         if (!of.length) takeUpgrade(run, meta, null, null);
         else {
           const [id, list] = r.pick(of);

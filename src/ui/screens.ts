@@ -134,10 +134,11 @@ export function howView(): void {
     li('heart', 'Your health stays', 'with you from battle to battle. At 0, the run is over. Heal in the shop or by beating an underboss.'),
     li('hand', 'Tap a piece, tap a square.', 'You can also drag. Hold your finger on anything (or right-click) to read about it.'),
     li('fog', 'Fog', 'hides his half of the board. Your pieces light up the squares they can reach. Check him to find his king.'),
+    li('plus', 'Recruit.', 'After a win, upgrade one of your pieces or pay for an enemy piece you captured. It keeps its upgrades.'),
     li('card', 'Cards', 'are played before a battle. You can carry 7 in all, with 5 in play. Sell or trade in the ones you don’t need.'),
     li('skull', 'Captured pieces', 'come back after the battle, but you pay for one of them or lose it.'),
     li('hourglass', 'Sudden death:', 'after 20 quiet turns both kings lose 1 health every turn until someone checks, captures or moves a pawn.'),
-    li('flag', 'The whole game', 'is 10 runs of 25 battles. Underbosses wait at 5, 10, 15 and 20, and a king at 25.')),
+    li('flag', 'The whole game', 'is 10 runs of 15 battles. Underbosses wait at 5 and 10, and a king at 15.')),
   h('h3', null, 'How pieces move'), h('div', { class: 'units' }, (['p', 'n', 'b', 'r', 'q', 'k'] as PT[]).map((t) => h('div', { class: 'unit flat' }, pimg(t, 'light'), h('span', { class: 'uname' }, PIECE_NAME[t]), h('small', null, { p: 'One step forward, two on its first move. Captures diagonally. Becomes a better piece at the far end.', n: 'An L shape: two squares one way, one to the side. Jumps over others.', b: 'Any distance diagonally.', r: 'Any distance in a straight line.', q: 'Any distance, straight or diagonal.', k: 'One square in any direction. Never into check.' }[t]))))], { class: 'wide' });
 }
 

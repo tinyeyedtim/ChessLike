@@ -125,3 +125,17 @@ This replaces the old route, the 10 difficulties, the old difficulty target, the
 - Numbers use the font Grenze, because a 1 looks like an I in the manuscript fonts.
 - Painted boards are kept in memory and reused. Throwing them away while on screen made the board vanish.
 - After a loss as King, chess sets stay. "Practice on the big board" is open from the start for now, to make testing easier.
+
+## Changes after the owner's first test (2026-12-22). This beats everything above.
+
+The owner beat 5 battles on the first try, but normal battles "felt slow and the same". Measured: a typical early battle took 18 turns. On 6x6 with a rook it takes 10.
+
+- **15 battles per run**, underbosses at 5 and 10, final boss at 15. 10 runs, 150 battles in all.
+- **Start with a king, two pawns and a rook.**
+- **Board size:** normal battles are 6x6 until you have 8 pieces, then 8x8. Bosses and underbosses are at least 8x8. Runs 8 to 10 use 10x10 once you have 10 pieces.
+- **Every normal battle from battle 2 has something different**, shown on the map: walls, riders (many knights), fog (from battle 6 in run 1), a rich enemy who pays double, or only cards.
+- **Enemy cards scale:** none in battle 1, then 1, later 2 to 3, a little more in later runs. Never more than one above the player's own cards and buffs. What the computer can have is about what the player can have.
+- **Enemy pieces have upgrades**, about as many in total as the player's pieces.
+- **Recruiting:** after a win, upgrade a piece OR pay for one enemy piece you captured. It keeps its upgrades. After an underboss it is free.
+- **Fair:** no pawn walls or stacked lineups. Same count (plus or minus one) and points as before. About 1 battle in 1,000 is stacked on purpose; it is labeled and pays double.
+- **Found while testing the change:** the first move of a battle can never be checkmate (before, 22 of 400 test setups allowed it). The Avenger, Gambler and Tower Captain no longer hide in fog, because hard hits you can't see coming caused over half of the underboss defeats. Riders bring at most 4 knights. You heal 1 after each normal win. An underboss gives a card and a shop visit. Runs saved before this version can't be continued; chess sets and collection stay.

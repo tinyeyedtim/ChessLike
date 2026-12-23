@@ -10,13 +10,14 @@ Last updated: 2026-12-22
 - Tests: chess move counts, every card alone, 34 rule tests. Every pair of battle cards was tried in 18,632 computer-played battles with no errors. Instant cards and Copycat are not in that pair test.
 - Art tools in `tools/art`. First drafts of the pieces and all 25 scenes, shown in `.tools/art-preview/LOOK.html`.
 
-- New structure in the rules: 10 runs of 25 battles, underbosses at 5/10/15/20, one final boss, stacking buffs, Squire and King, 7 cards, selling and trading in. 191 tests pass.
+- New structure in the rules: 10 runs (now 15 battles each, see below), one final boss, stacking buffs, Squire and King, 7 cards, selling and trading in. 191 tests pass.
 - **First playable version** in `src/ui`: book, menu, new game, map, setup, battle, rewards, shop, end pages, collection, chess sets, history, settings, save files. Tried in Chromium, Firefox and WebKit at computer and phone sizes with a test player.
+- **Changes after the owner's first test:** 15 battles, start with a rook, 6x6 early board, something different in every normal battle, enemy cards and piece upgrades, recruiting. 196 tests pass.
 - Double-click starters and test guides for computer and phone.
 
 ## Next
 
-1. The owner's first test (COMPUTER TEST.txt, PHONE TEST.txt). Fix what they find.
+1. The owner's second test (COMPUTER TEST.txt, PHONE TEST.txt). Fix what they find.
 2. Color picker for chess sets (cloth, trim, body, outline when too close to the enemy).
 3. Remaining art: merchant in 5 stages (`public/art/merchant/0-4.webp`, the shop already looks for them), pictures for 150 cards (`public/art/cards/<id>.webp`), margin creatures, more desk clutter.
 4. Tutorial, offline play and an update notice (the service worker is built but not registered), STYLE_GUIDE.md.
@@ -25,8 +26,9 @@ Last updated: 2026-12-22
 
 ## Known problems
 
-- Balance: a simple computer player wins 0.7% of runs on King (673 runs, before the fair-start and piece-limit fixes). It dies most at battles 10, 15 and 20.
+- Balance: a simple computer player wins 5.5% of runs on King (220 runs) and about 18% on Squire (93 runs, before the last underboss changes). On King it wins 84% at battle 5, 68% at 10 and 48% at 15 (few games reach 15). Average battle 13 turns, was 19.
 - Cards show a symbol where their picture will go. The merchant has words but no portrait.
+- With the computer's own test player, King runs are still hard; the owner's results matter more.
 - Not tested on a real phone yet. Loading time on a slow connection isn't measured.
 - Offline play isn't switched on yet.
 - Instant cards and Copycat still need run-level pair tests.

@@ -1,6 +1,7 @@
 // Plays the real game in a real browser and takes pictures. node tools/play.mjs <name> <width> <height> [touch] [battles]
 import * as PW from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 const [name, w, h, touch = '', max = '3', from = '1', leg = '1', url = 'http://localhost:5180/?test'] = process.argv.slice(2);
 const out = `.tools/shots/${name}`;
 mkdirSync(out, { recursive: true });
@@ -11,6 +12,16 @@ const p = await c.newPage();
 const bad = [];
 p.on('pageerror', (e) => bad.push('ERR ' + e.stack?.slice(0, 400)));
 p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && bad.push('CON ' + m.text().slice(0, 300)));
+p.on('crash', () => { console.log('PAGE CRASHED at', ((Date.now() - t0) / 1000).toFixed(1)); });
+/** MEM=1 prints how much memory the browser uses at every map. */
+const cdp = process.env.MEM ? await b.newBrowserCDPSession() : null;
+const memory = async () => {
+  if (!cdp) return;
+  const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+  const rows = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${processInfo.map((x) => x.id).join()} | ForEach-Object { "$($_.Id) $([int]($_.PrivateMemorySize64/1MB))" }`]).toString().trim().split(/\s*\n/).map((x) => x.split(' '));
+  const heap = await p.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1e6));
+  console.log('  MB', processInfo.filter((x) => /renderer|GPU/i.test(x.type)).map((x) => x.type + ' ' + rows.find((r) => +r[0] === x.id)?.[1]).join(', '), 'js', heap);
+};
 let n = 0;
 const shot = (t) => p.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${t}.jpg`, type: 'jpeg', quality: 70 });
 const t0 = Date.now();
@@ -33,9 +44,9 @@ await p.waitForSelector('#go');
 await p.evaluate(([from, leg, BOSS]) => { const g = window.__game, r = g.game.run; r.battle = +from; r.money = 60; if (+leg > 1) { r.leg = +leg; r.buffs = ['b1', 'b3']; }
   if (+leg >= 8) r.N = 10;
   if (BOSS) { r.boss = BOSS; r.bossKnown = false; }
-  if (+from > 5) { r.army = ['k', 'q', 'r', 'b', 'n', 'n', 'p', 'p', 'p'].map((t, i) => ({ id: i + 1, t, ups: i % 2 ? [] : [{ k: 'stout', r: 'ram', n: 'fury', q: 'regal', b: 'gaze', p: 'spear' }[t]].filter(Boolean) })); r.nid = 20; r.hand = ['m25', 'x1', 'e25']; }
+  if (+from > 5) { r.army = ['k', 'q', 'r', 'b', 'n', 'n', 'p', 'p', 'p'].map((t, i) => ({ id: i + 1, t, ups: i % 2 ? [] : [{ k: 'stout', r: 'ram', n: 'forkh', q: 'regal', b: 'gaze', p: 'spear' }[t]].filter(Boolean) })); r.nid = 20; r.hand = ['m25', 'x1', 'e25']; }
   g.route(); }, [from, leg, process.env.BOSS]);
-const LIMIT = 8;
+const LIMIT = +(process.env.LIMIT ?? 8);
 const phase = () => p.evaluate(() => window.__game.game.run?.phase);
 const seen = new Set();
 const once = async (t) => { if (!seen.has(t)) { seen.add(t); await shot(t); } };
@@ -48,9 +59,9 @@ let inB = 0, turns = 0, battles = 0, last = '';
 while (Date.now() - t0 < 58000) {
   const ph = await phase();
   if (ph !== last) console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ph), last = ph;
-  if (ph === 'map') { await p.waitForSelector('#go'); await p.waitForTimeout(500); await once('map'); if (battles >= +max) break; await p.click('#go'); }
+  if (ph === 'map') { await p.waitForSelector('#go'); await p.waitForTimeout(500); await once('map'); await memory(); if (battles >= +max) break; await p.click('#go'); }
   else if (ph === 'setup') { await p.waitForSelector('#fight'); await p.waitForTimeout(1300); await once('setup');
-    if (await p.locator('.setup .cardrow:last-child .card:not(.off)').count()) { await p.locator('.setup .cardrow:last-child .card:not(.off)').first().click(); await p.waitForTimeout(200); await once('cardread'); await p.click('#play'); await p.waitForTimeout(300); await once('setup-cards'); }
+    if (await p.locator('.setup .strip > .card:not(.off)').count()) { await p.locator('.setup .strip > .card:not(.off)').first().click(); await p.waitForTimeout(200); await once('cardread'); if (!(await p.locator('#play:not([disabled])').count())) { console.log('  no play button; page answers:', await p.evaluate(() => document.querySelector('.readcard')?.innerText?.replace(/\n+/g, ' | ') ?? 'no pop-up')); await shot('noplay'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); } else await p.click('#play'); await p.waitForTimeout(300); for (let k = 0; k < 4 && await p.locator('.back').count(); k++) { await once('question'); const u = p.locator('.back .unit, .back .strip .card'); if (await u.count()) await u.first().click(); const g = p.locator('.back .btn.gold:not([disabled])'); if (await g.count()) await g.first().click(); await p.waitForTimeout(250); } await once('setup-cards'); }
     if (await p.locator('#fight').count()) await p.click('#fight', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300); if (await p.locator('#fight').count()) await p.click('#fight', { timeout: 3000 }).catch(() => {}); }
   else if (ph === 'battle') {
     if (process.env.BOSS && turns > 2 && await p.evaluate(() => window.__game.live()?.s?.fog?.[1] === false)) { await p.waitForTimeout(600); await once('found'); }
@@ -78,7 +89,7 @@ while (Date.now() - t0 < 58000) {
     if (await p.evaluate(() => (window.__game.live()?.s?.hp?.[0] ?? 9) <= 3)) await p.evaluate(() => { const v = window.__game.live(); v.s = { ...v.s, hp: [10, v.s.hp[1]] }; });
   }
   else if (ph === 'captured') { await p.waitForSelector('.unit'); await p.locator('.page .unit').first().click(); await once('captured'); await p.click('#letgo'); }
-  else if (ph === 'bosspiece') { await once('spoils'); await p.click('#take'); }
+  else if (ph === 'bosspiece') { await once('spoils'); await p.locator('.page .unit').last().click(); await once('spoils2'); await p.click('#take'); }
   else if (ph === 'upgrade') { await p.waitForSelector('#skip'); if (!(await p.locator('.offer').count()) && await p.locator('.unit:not(.off)').count()) await p.locator('.unit:not(.off)').first().click(); await once('upgrade'); if (await p.locator('.offer').count()) await p.locator('.offer').first().click(); else await p.click('#skip'); }
   else if (ph === 'card') { await p.waitForTimeout(300); await once('card'); await p.locator('.page .card').first().click(); await p.click('#takecard'); }
   else if (ph === 'shop') { await p.waitForTimeout(900); await once('shop'); await p.click('#leave'); }
