@@ -7,7 +7,8 @@ START
    Keep the black window open while you play. Close it when you're done.
 
 WHAT'S NEW
-- 15 battles in a run, a rook at the start, and a smaller board early on.
+- 10 battles in a run, underbosses at 4 and 7. Only underbosses make your army bigger.
+- 3 legendary cards. They are very rare.
 - The map shows what is different about each battle. Click a circle to read it.
 - Enemies have cards, and small gold seals on their pieces are upgrades.
 - After a win you can recruit a piece you captured. It keeps its upgrades.
@@ -22,7 +23,7 @@ TRY THESE (about 20 minutes)
 [ ] Put the enemy king in check. Does the damage feel good?
 [ ] Win, upgrade a piece, take a card, and visit the shop after battle 2.
 [ ] Capture a piece with a gold seal, win, and recruit it.
-[ ] Reach the first underboss at battle 5.
+[ ] Reach the first underboss at battle 4.
 [ ] Close the browser in the middle of a fight and start again.
     "Continue" should put you back in the same position.
 

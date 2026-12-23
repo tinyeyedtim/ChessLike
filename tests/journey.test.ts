@@ -307,7 +307,7 @@ describe('legendary cards', () => {
     expect(seen / 6000).toBeGreaterThan(0.013);
     expect(seen / 6000).toBeLessThan(0.028);
   });
-  test('Twin Queens take no room, are not matched by the enemy, and are gone for good', () => {
+  test('Sister Queens take no room, are not matched by the enemy, and are gone for good', () => {
     const { run, meta } = withCard('l1');
     expect([run.army.filter((u) => u.t === 'q').length, armySize(run), armyFull(run)]).toEqual([2, 4, true]);
     openSetup(run);

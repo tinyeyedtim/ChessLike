@@ -153,4 +153,4 @@ Agreed with the owner:
 
 Chosen by Claude, the owner may change them:
 - Legendary: 2% each time free cards are offered (about 1 run in 6). Never in shops, never for enemies. The enemy's army does not grow to match them.
-- Twin Queens (two queens join, gone for good if captured), Living Wall (a square of pawns around your king every battle), Second Dawn (once per run, get back up when you would lose).
+- Sister Queens (two queens join, gone for good if captured), Living Wall (a square of pawns around your king every battle), Second Dawn (once per run, get back up when you would lose).

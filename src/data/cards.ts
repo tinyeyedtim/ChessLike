@@ -201,7 +201,7 @@ c('Full House', 'Damage', 'If you start a battle with at least one of every piec
 tier = 'legendary';
 prefix = 'l';
 i = 0;
-c('Twin Queens', 'Pieces', 'Two queens join you for the rest of this run. They take no room in your army. If one is captured, she is gone for good.', 'use', 0, { kind: 'now' });
+c('Sister Queens', 'Pieces', 'Two queens join you for the rest of this run. They take no room in your army. If one is captured, she is gone for good.', 'use', 0, { kind: 'now' });
 c('Living Wall', 'Pawn', 'In every battle, pawns fill all the empty squares around your king at the start.', 'run', 0);
 c('Second Dawn', 'King', 'The next time you would lose a battle, your king rises with full health and fights it again.', 'use', 0);
 
