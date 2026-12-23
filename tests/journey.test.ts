@@ -142,6 +142,23 @@ describe('the whole game', () => {
     expect(cards[3]).toBeGreaterThan(2);
     expect(cards[4]).toBe(1);
   });
+  test('nobody can be recruited after the first battle', () => {
+    for (const battle of [1, 2]) {
+      const meta = newMeta();
+      const run = start(meta);
+      run.battle = battle;
+      openSetup(run);
+      beginBattle(run);
+      const s = run.state!;
+      const p = s.ps.find((x) => x.side === 1 && x.t !== 'k')!;
+      s.ps.splice(s.ps.indexOf(p), 1);
+      s.b[p.sq] = null;
+      s.dead.push(p);
+      s.over = { win: 0, how: 'health' };
+      endBattle(run, meta);
+      expect(run.reward!.recruits.length).toBe(battle - 1);
+    }
+  });
   test('a recruited piece keeps its upgrades and costs money', () => {
     const meta = newMeta();
     const run = start(meta);

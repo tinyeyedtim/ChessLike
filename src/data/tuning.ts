@@ -65,6 +65,8 @@ export const T = {
   /** Chance of a stacked enemy, and how much stronger he is. He pays double. */
   stacked: 0.001,
   stackedBy: 1.4,
+  /** The first battle after which a captured piece can be recruited. */
+  recruitFrom: 2,
   /** What it costs to recruit a captured enemy piece. Each of its upgrades adds $1. */
   recruit: { p: 2, n: 5, b: 5, r: 8, q: 14, k: 0 } as Record<PT, number>,
 

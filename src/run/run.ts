@@ -509,7 +509,7 @@ export function endBattle(run: Run, meta: Meta): void {
     const k = p.base + p.ups.join();
     return !kinds.has(k) && kinds.add(k);
   }).slice(0, 4).map((p) => ({ t: p.base, ups: p.ups.slice(), cost: T.recruit[p.base] + p.ups.length }));
-  if (kind === 'normal') rw.recruits = won4;
+  if (kind === 'normal' && run.battle >= T.recruitFrom) rw.recruits = won4;
   const dead = s.dead.filter((p) => p.side === 0 && p.own && !s.ps.some((q) => q.own === p.own && q.side === 0));
   rw.captured = [...new Set(dead.map((p) => p.own))].filter((id) => run.army.some((u) => u.id === id));
   rw.stake = rw.captured.length === 0 ? 0 : 1;

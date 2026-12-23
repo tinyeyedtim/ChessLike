@@ -72,6 +72,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
   const run = newRun(meta, { diff, army: r.pick(meta.armies), keep, buff: offer.length ? r.pick(offer) : null, seed });
   const res: RunResult = { won: false, battle: 0, hp: [], used: [], offered: [], bought: [], who: '', how: '', turns: [], money: 0, kits: {} };
   let guard = 0;
+  const sizes: number[] = ((res as unknown as { sizes: number[] }).sizes = []);
   while (run.phase !== 'over' && run.phase !== 'won') {
     if (++guard > 2000) throw new Broken('the run got stuck in ' + run.phase);
     if (run.money < 0 || !Number.isInteger(run.money)) throw new Broken('money is ' + run.money);
@@ -79,6 +80,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
     if (run.army.filter((u) => u.t === 'k').length !== 1 || run.army.length > armyLimit(run)) throw new Broken('army is wrong');
     switch (run.phase) {
       case 'map':
+        sizes.push(run.army.length);
         openSetup(run);
         break;
       case 'setup': {
