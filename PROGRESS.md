@@ -19,6 +19,10 @@ Last updated: 2026-12-24
 - **The agreed plan to finish (2026-12-24), all six steps:** the enemy plays real chess and sudden death comes after 5 quiet turns; 153 card pictures, the merchant in 5 stages, your own colors; a playable lesson, offline play with an update notice; tests for every pair of instant cards and for Copycat with every card it can copy; style guide. 357 tests pass.
 - Checked in Chromium, Firefox and WebKit (Safari's engine) at phone and computer sizes, a tablet and a very wide screen. Reload in the middle of a fight gives the same position back. On a slow connection (1.6 Mbit) the book shows after 3 seconds and the first move after 7.
 
+## On the web
+
+Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh`, only when the owner asks. Check it with `node tools/live.mjs`.
+
 ## Next
 
 The owner tests on a computer and a real phone. Then: fix what they find and tune the difficulty from their results.
@@ -33,7 +37,6 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 - Runs 8 to 10 may be too hard. No test player has won run 10 yet.
 - Never tried on a real phone: speed, heat, sound and touch.
-- Offline play only works on this computer or at an https address, so the phone test over Wi-Fi can't show it.
 - Money and card strength were not measured card by card.
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)

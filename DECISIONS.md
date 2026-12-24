@@ -186,3 +186,9 @@ Chosen by Claude while building, the owner may change them:
 - A new run starts easier than the last battle of the run before, but harder than the same battle of that run.
 - **Measured on skill alone** (equal armies, one fixed opponent, 71 games each), enemy wins. Run 1 battles 1, 5, 10: Squire 1, 8, 15%, King 8, 27, 48%. Battle 10 of runs 4, 7, 10: Squire 18, 25, 38%, King 59, 76, 77%.
 - **Run 1, computer test player:** King 12.3% of 341 runs, Squire 23.2% of 289. Rerun the skill check with `SIM=skill SECS=60 npx vitest run --maxWorkers=3` (adds to `.tools/tmp/skill.jsonl`).
+
+## The game is on the web (2026-12-24). Replaces every "do not put it online" note.
+
+- **Asked for by the owner:** the code is at https://github.com/tinyeyedtim/ChessLike (public) and the game can be played at https://tinyeyedtim.github.io/ChessLike/.
+- The website is the finished build on the branch `gh-pages`. `sh tools/publish.sh` builds and uploads it. Upload the code or the website only when the owner asks.
+- `node tools/live.mjs` checks the real website in three browser engines.

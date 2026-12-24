@@ -1,5 +1,10 @@
 CHESSLIKE: PHONE TEST
 
+EASIEST WAY
+Open https://tinyeyedtim.github.io/ChessLike/ on your phone.
+It works anywhere, also away from home.
+The steps below are for testing a version that is not on the website yet.
+
 START
 1. Make sure your phone is on the same Wi-Fi as this computer.
 2. Open the folder S:\Chesslike\game
@@ -32,5 +37,5 @@ TELL ME
 
 GOOD TO KNOW
 - Your phone and computer keep separate saves.
-- Playing with no connection can't be tested this way. Phones only allow it
-  on a real website address. I test that part on this computer.
+- To test with no connection, use the website address. Wait until Settings says
+  "Ready to play without internet", then turn on airplane mode.
