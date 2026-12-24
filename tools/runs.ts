@@ -35,7 +35,7 @@ export function batch(k: number): void {
     while (Date.now() < until) {
       seed++;
       try {
-        const { res } = botRun(metaAt(+(e.LEG ?? 1), seed), seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: 1500, enemyNodes: +(e.NODES ?? 1500) }, +(e.DIFF ?? 1));
+        const { res } = botRun(metaAt(+(e.LEG ?? 1), seed), seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: +(e.BOT ?? 1500), enemyNodes: +(e.NODES ?? 1500) }, +(e.DIFF ?? 1));
         appendFileSync(out, JSON.stringify({ seed, ...res }) + '\n');
       } catch (x) {
         appendFileSync(out, JSON.stringify({ seed, error: String(x) }) + '\n');

@@ -116,6 +116,8 @@ export const T = {
   buffChoices: 3,
 
   /** How far ahead the enemy thinks, and how often it slips, by part of the route. */
+  /** Enemies play one step better every this many runs. */
+  runsPerLevel: 6,
   /** Squire enemies look this much less far ahead, but always at least 1. */
   squireDepth: 0.7,
   /** The most a Squire enemy's slip may cost, in pawns. Below 3, so it never misses a free piece. */
@@ -153,7 +155,11 @@ export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: str
 ];
 /** How well the enemy plays: `part` is the fifth of the route, `leg` the run, 1 to 10. Squire enemies slip more. */
 export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number; slip?: number } {
-  const at = Math.min(T.ai.length - 1, part + Math.floor((leg - 1) / 4));
-  const l = T.ai[at]!;
+  // Every run moves a little further along the table, so no run is a sudden jump.
+  const at = Math.min(T.ai.length - 1, part + (leg - 1) / T.runsPerLevel);
+  const a = T.ai[Math.floor(at)]!;
+  const b = T.ai[Math.ceil(at)]!;
+  const mid = (k: 'depth' | 'noise' | 'blunder' | 'ms'): number => a[k] + (b[k] - a[k]) * (at % 1);
+  const l = { depth: mid('depth'), noise: mid('noise'), blunder: mid('blunder'), ms: mid('ms') };
   return diff === 0 ? { ...l, depth: Math.max(1, l.depth - T.squireDepth), noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.3, slip: T.squireSlip } : l;
 }
