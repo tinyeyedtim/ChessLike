@@ -19,6 +19,8 @@ Last updated: 2026-12-24
 - **The agreed plan to finish (2026-12-24), all six steps:** the enemy plays real chess and sudden death comes after 5 quiet turns; 153 card pictures, the merchant in 5 stages, your own colors; a playable lesson, offline play with an update notice; tests for every pair of instant cards and for Copycat with every card it can copy; style guide. 357 tests pass.
 - Checked in Chromium, Firefox and WebKit (Safari's engine) at phone and computer sizes, a tablet and a very wide screen. Reload in the middle of a fight gives the same position back. On a slow connection (1.6 Mbit) the book shows after 3 seconds and the first move after 7.
 
+- **Seeing what the enemy can do (2026-12-24):** tap an enemy piece to see its moves, a "His upgrades" page, and the freeze after holding a finger on a piece is fixed. 366 tests pass.
+
 ## On the web
 
 Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh`, only when the owner asks. Check it with `node tools/live.mjs`.
@@ -41,7 +43,7 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)
 
-`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`.
+`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`, `hold.mjs` (the game still answers after holding a piece), `foe.mjs` (tapping enemy pieces and his page).
 
 ## How to continue
 

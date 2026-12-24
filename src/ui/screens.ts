@@ -172,6 +172,7 @@ export function howView(): void {
     li('sword', 'Every check hurts.', 'Put his king in check and he loses 1 health. Upgrades and cards make it hurt more.'),
     li('heart', 'Your health stays', 'with you from battle to battle. At 0, the run is over. Heal in the shop or by beating an underboss.'),
     li('hand', 'Tap a piece, tap a square.', 'You can also drag. Hold your finger on anything (or right-click) to read about it.'),
+    li('eye', 'Tap an enemy piece.', 'You’ll see where it can go. A gold star marks a move it only has because of an upgrade or a card. “His upgrades” shows everything you know about him.'),
     li('fog', 'Fog', 'hides his half of the board. Your pieces light up the squares they can reach. Check him to find his king.'),
     li('plus', 'Recruit.', 'After a win, upgrade one of your pieces or pay for an enemy piece you captured. It keeps its upgrades. It fills an empty place, or takes the place of another piece.'),
     li('card', 'Cards', 'are played before a battle. You can carry 7 in all, with 5 in play. Sell or trade in the ones you don’t need.'),

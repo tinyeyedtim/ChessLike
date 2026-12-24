@@ -192,3 +192,12 @@ Chosen by Claude while building, the owner may change them:
 - **Asked for by the owner:** the code is at https://github.com/tinyeyedtim/ChessLike (public) and the game can be played at https://tinyeyedtim.github.io/ChessLike/.
 - The website is the finished build on the branch `gh-pages`. `sh tools/publish.sh` builds and uploads it. Upload the code or the website only when the owner asks.
 - `node tools/live.mjs` checks the real website in three browser engines.
+
+## Seeing what the enemy can do (2026-12-24)
+
+- **Asked for by the owner:** a surprise move from an upgraded enemy knight was not fair, because nothing said it could do that.
+- **Tap an enemy piece** to see where it could go. Purple marks are normal chess, gold stars are moves it only has through an upgrade or a card. Thin corners show where a pawn could capture. The message line names the upgrade.
+- **"His upgrades"** opens a page with his power, his cards in full and his upgraded pieces. It is there in setup too, but his pieces stay Unknown until the fight, as decided before.
+- Everything comes from `known()`, so fog hides as much as ever (`src/engine/look.ts`, `tests/look.test.ts`).
+- A one-time tip explains the gold symbols the first time the player meets one.
+- **Freeze fixed:** if the browser never reported that a finger lifted, every later tap counted as half of a pinch. The first finger down now clears old ones. Also, lifting the finger no longer closes the page that holding opened. Check: `tools/hold.mjs`.

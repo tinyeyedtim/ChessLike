@@ -320,7 +320,28 @@ export interface Shown {
   color01: number;
   side: 0 | 1;
 }
-export type Mark = 'move' | 'take' | 'sel' | 'last' | 'swap' | 'place' | 'hint' | 'pick';
+export type Mark = 'move' | 'take' | 'sel' | 'last' | 'swap' | 'place' | 'hint' | 'pick' | 'peek' | 'foemove' | 'foetake' | 'foeguard';
+
+/** Moves an enemy piece could make. Special ones, from an upgrade or a card, get a gold star. */
+const FOE = 0x5a2470;
+function foeMark(m: Mark, star: boolean): Graphics {
+  const o = new Graphics();
+  if (m !== 'foemove') {
+    const w = m === 'foeguard' ? 0.05 : 0.1;
+    for (const [width, color] of [[w + 0.05, 0xf6e7bd], [w, FOE]] as const) {
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) o.moveTo(a * 0.42, b * 0.2).lineTo(a * 0.42, b * 0.42).lineTo(a * 0.2, b * 0.42);
+      o.stroke({ width, color, cap: 'square' });
+    }
+  }
+  if (star) {
+    const pts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.12 : 0.27; const a = (i * Math.PI) / 5 - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r]; }).flat();
+    // On a piece the star moves to the corner, so the piece stays readable.
+    const s = new Graphics().poly(pts).fill(0xf0c040).stroke({ width: 0.045, color: 0x2a1a10, join: 'round' });
+    if (m === 'foetake') s.position.set(-0.27, -0.27);
+    o.addChild(s);
+  } else if (m === 'foemove') o.poly([0, -0.17, 0.17, 0, 0, 0.17, -0.17, 0]).fill({ color: FOE, alpha: 0.9 }).stroke({ width: 0.035, color: 0xf6e7bd });
+  return o;
+}
 
 export class BoardView {
   N = 8;
@@ -566,16 +587,21 @@ export class BoardView {
     }
   }
 
-  marks(list: { sq: number; m: Mark; dmg?: number }[], check: number[] = []): void {
+  marks(list: { sq: number; m: Mark; dmg?: number; star?: boolean }[], check: number[] = []): void {
     const g = this.squares.clear();
     this.over.removeChildren().forEach((c) => c.destroy({ children: true }));
     const gold = 0xe0ae45;
-    for (const { sq, m, dmg } of list) {
+    for (const { sq, m, dmg, star } of list) {
       const [x, y] = this.xy(sq);
       if (m === 'last') g.rect(x - 0.5, y - 0.5, 1, 1).fill({ color: 0xe0ae45, alpha: 0.2 });
       else if (m === 'sel') g.rect(x - 0.48, y - 0.48, 0.96, 0.96).fill({ color: gold, alpha: 0.34 }).stroke({ width: 0.05, color: gold });
       else if (m === 'place') g.rect(x - 0.48, y - 0.48, 0.96, 0.96).fill({ color: gold, alpha: 0.13 }).stroke({ width: 0.025, color: gold, alpha: 0.7 });
-      else if (m === 'hint' || m === 'pick') g.rect(x - 0.46, y - 0.46, 0.92, 0.92).stroke({ width: 0.07, color: 0x3f7fc0 });
+      else if (m === 'peek') g.rect(x - 0.48, y - 0.48, 0.96, 0.96).fill({ color: FOE, alpha: 0.3 }).stroke({ width: 0.05, color: FOE });
+      else if (m === 'foemove' || m === 'foetake' || m === 'foeguard') {
+        const o = foeMark(m, !!star);
+        o.position.set(x, y);
+        this.over.addChild(o);
+      } else if (m === 'hint' || m === 'pick') g.rect(x - 0.46, y - 0.46, 0.92, 0.92).stroke({ width: 0.07, color: 0x3f7fc0 });
       else {
         const o = new Graphics();
         if (m === 'move') o.poly(oval(0, 0, 0.15)).fill({ color: 0x1c1512, alpha: 0.72 }).stroke({ width: 0.035, color: 0xf6e7bd });

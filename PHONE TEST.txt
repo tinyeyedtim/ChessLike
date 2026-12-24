@@ -24,6 +24,8 @@ TRY THESE (about 15 minutes)
 [ ] Look at the map both ways. Can you read the symbols?
 [ ] Tap a piece, then a square. Then try dragging one.
 [ ] Hold your finger on a piece and on a card to read them.
+[ ] After closing that page, can you still move? (This used to freeze.)
+[ ] Tap an enemy piece, and try the "His upgrades" button.
 [ ] Pinch to zoom in on the board, then tap the magnifier to zoom out.
 [ ] Play the lesson. Can you read the text while you play?
 [ ] Pick your own colors in "Your chess set".

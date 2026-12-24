@@ -48,9 +48,9 @@ export function unitEl(u: Unit, o: { click?: () => void; tag?: string; on?: bool
   return el;
 }
 export const upSeal = (id: string): HTMLElement => h('span', { class: 'seal', title: `${UP[id]!.name}: ${UP[id]!.text}` }, icon(UP_ICON[id] ?? 'star'));
-export function readPiece(t: PT, ups: readonly string[], o: { set?: string; notes?: string[]; title?: string } = {}): () => void {
+export function readPiece(t: PT, ups: readonly string[], o: { set?: string; notes?: string[]; title?: string; tip?: string } = {}): () => void {
   return modal(o.title ?? PIECE_NAME[t], [h('div', { class: 'rowtop' }, pimg(t, o.set), h('div', null, h('p', null, PIECE_NOTE[t]), o.notes?.map((n) => h('p', { class: 'note' }, n)))),
-    ups.map((x) => h('p', { class: 'upline' }, upSeal(x), h('span', null, h('b', null, UP[x]!.name), ': ' + UP[x]!.text)))]);
+    ups.map((x) => h('p', { class: 'upline' }, upSeal(x), h('span', null, h('b', null, UP[x]!.name), ': ' + UP[x]!.text))), ups.length > 0 && !!o.tip && h('p', { class: 'dim' }, o.tip)]);
 }
 export const buffEl = (id: string): HTMLElement => h('div', { class: 'buff' }, h('b', null, BUFF[id]!.name), h('span', null, BUFF[id]!.text));
 

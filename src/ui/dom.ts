@@ -104,6 +104,14 @@ export function modal(title: string, body: Child[], o: { class?: string; close?:
   const sheet = h('div', { class: 'sheet ' + (o.class ?? ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
     title && h('h2', null, title), body, o.close !== false && h('button', { type: 'button', class: 'x', 'aria-label': 'Close', on: { click: () => shut() } }, '✕'));
   const back = h('div', { class: 'back', on: { click: (e: MouseEvent) => e.target === back && o.close !== false && shut() } }, sheet);
+  // A page opened by holding a finger down gets a click when that finger lifts. It must not close the page or press anything.
+  let pressed = false;
+  back.addEventListener('pointerdown', () => (pressed = true), true);
+  back.addEventListener('click', (e) => {
+    if (pressed || e.detail === 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
   $('ui').append(back);
   document.addEventListener('keydown', key);
   sheet.focus({ preventScroll: true });

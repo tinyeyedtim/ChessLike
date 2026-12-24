@@ -2,6 +2,7 @@
 import { CARD } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
 import { aiLevel, T } from '../data/tuning';
+import { jumpsTwice, reach } from '../engine/look';
 import { LESSONS } from '../data/lessons';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
@@ -13,6 +14,7 @@ import { danger, drive, music, sfx } from './audio';
 import { hearts, mySet, pimg, readCard, readPiece } from './bits';
 import { BoardView, bossPalette, flushTweens, INK, PLAIN, underPalette, type Mark, type SetName } from './board';
 import { $, btn, h, hold, modal, say, toast, wait } from './dom';
+import { foeBtn, foePage, HIS } from './foe';
 import { icon } from './icons';
 import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
@@ -95,6 +97,8 @@ const BONUS: Record<string, string> = {
 export class Battle {
   s: State;
   private sel = 0;
+  /** The enemy piece the player is looking at. */
+  private peek = 0;
   private legal: Move[] = [];
   private busy = true;
   private dead = false;
@@ -215,7 +219,7 @@ export class Battle {
   }
   private mark(): void {
     const { s } = this;
-    const out: { sq: number; m: Mark; dmg?: number }[] = [];
+    const out: { sq: number; m: Mark; dmg?: number; star?: boolean }[] = [];
     const vis = known(s, 0).ps;
     for (const side of [1, 0] as const) {
       const p = vis.find((x) => x.id === s.last[side]);
@@ -236,6 +240,8 @@ export class Battle {
       }
       out.push(...best.values());
     }
+    const foe = vis.find((x) => x.id === this.peek);
+    if (foe) out.push({ sq: foe.sq, m: 'peek' }, ...reach(s, foe.id).map((r) => ({ sq: r.sq, m: ('foe' + r.kind) as Mark, star: !!r.by })));
     if (this.hint?.k === 'm') out.push({ sq: this.hint.from, m: 'hint' }, { sq: this.hint.to, m: 'hint' });
     if (this.zugMode) vis.filter((x) => x.side === 1).forEach((x) => out.push({ sq: x.sq, m: 'pick' }));
     const plan = vis.find((x) => x.id === this.planned);
@@ -264,7 +270,7 @@ export class Battle {
     const takenIds = s.dead.filter((p) => p.side === 1).map((p) => p.t);
     this.el.foe.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
-      h('div', { class: 'chips' }, boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
+      h('div', { class: 'chips' }, foeBtn(() => this.army()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
         f.mods.map((m) => chip(m)), f.stacked && h('span', { class: 'chip' }, 'Stacked: pays double'), f.rich && !f.stacked && h('span', { class: 'chip' }, icon('coin'), 'Rich'), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
     this.el.me.replaceChildren(
       h('div', { class: 'who' }, pimg('k', mySet(), 'face'), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
@@ -281,6 +287,7 @@ export class Battle {
       if (arms.some((a) => a.k === 'zug')) acts.push(this.act('Zugzwang', 'target', CARD.x29!.text, () => {
         this.zugMode = !this.zugMode;
         this.sel = 0;
+        this.peek = 0;
         this.message(this.zugMode ? 'Tap the enemy piece that must move.' : '');
         this.mark();
       }, this.zugMode));
@@ -340,6 +347,12 @@ export class Battle {
     };
     on(cv, 'pointerdown', (e: PointerEvent) => {
       if (this.busy && !this.s.over) flushTweens();
+      // The first finger down means no other finger is. Forgets any whose lift the browser never reported.
+      if (e.isPrimary) {
+        pts.clear();
+        if (down) clearTimeout(down.t);
+        down = null;
+      }
       cv.setPointerCapture?.(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) {
@@ -354,6 +367,7 @@ export class Battle {
       const d = { x: e.clientX, y: e.clientY, sq, t: 0, drag: 0, pan: false, held: false };
       d.t = window.setTimeout(() => {
         d.held = true;
+        pts.clear();
         this.read(sq);
       }, 430);
       down = d;
@@ -407,8 +421,13 @@ export class Battle {
     };
     on(cv, 'pointerup', up);
     on(cv, 'pointercancel', up);
+    on(cv, 'lostpointercapture', (e: PointerEvent) => pts.delete(e.pointerId));
     on(cv, 'contextmenu', (e: MouseEvent) => {
       e.preventDefault();
+      // Phones send this for a long press too, when the page is already open.
+      if (document.querySelector('.back')) return;
+      if (down) clearTimeout(down.t);
+      down = null;
       this.read(this.b.at(e.clientX, e.clientY));
     });
     on(cv, 'wheel', (e: WheelEvent) => {
@@ -445,8 +464,9 @@ export class Battle {
       return;
     }
     if (k === 'Escape') {
-      if (this.sel || this.zugMode) {
+      if (this.sel || this.zugMode || this.peek) {
         this.sel = 0;
+        this.unpeek();
         this.zugMode = false;
         this.mark();
       } else this.menu();
@@ -479,6 +499,7 @@ export class Battle {
     return p.side === 0 && this.legal.some((m) => (m.k === 'm' && m.id === p.id) || (m.k === 'swap' && (m.id === p.id || m.id2 === p.id)));
   }
   private pick(p: Piece): void {
+    this.unpeek();
     if (this.sel !== p.id) sfx('pick');
     this.sel = p.id;
     this.mark();
@@ -517,7 +538,40 @@ export class Battle {
       return;
     }
     this.sel = 0;
+    if (here && here.id !== this.peek) this.look(here);
+    else this.unpeek();
     this.mark();
+  }
+  /** Shows what an enemy piece can do, and what is special about it. */
+  private look(p: Piece): void {
+    this.peek = p.id;
+    document.querySelector('.peektip')?.remove();
+    sfx('pick');
+    const name = 'Enemy ' + PIECE_NAME[p.t].toLowerCase();
+    const cards = [...new Set(reach(this.s, p.id).filter((r) => r.by && !p.ups.includes(r.by)).map((r) => (r.by === 'arch' ? (p.t === 'b' ? 'x15' : 'x16') : r.by)))];
+    if (jumpsTwice(this.s, p) && !p.ups.includes('djump')) cards.push('x9');
+    const all = [...p.ups, ...cards];
+    const only = all.length === 1 ? UP[all[0]!]?.text ?? CARD[all[0]!]?.text : '';
+    this.message(p.fr > 0 ? `${name}: can’t move for now.` : !all.length ? `${name}: moves as usual.` : only ? `${name}. ${nameOf(all[0]!)}: ${only}` : `${name}: ${all.map(nameOf).join(', ')}.`);
+    if (all.length) this.el.msg.append(' ', btn('Read more', () => this.read(p.sq), { class: 'tiny' }));
+  }
+  private unpeek(): void {
+    if (!this.peek) return;
+    this.peek = 0;
+    this.message(this.standing());
+  }
+  /** The page with everything known about the enemy. */
+  private army(): void {
+    const f = this.run.foe!;
+    document.querySelector('.peektip')?.remove();
+    foePage({
+      who: this.unknown ? '' : f.who, secret: this.unknown, cards: f.mods, more: false, pieces: known(this.s, 0).ps.filter((p) => p.side === 1), fog: this.s.fog[1],
+      show: this.s.turn === 0 && !this.busy && !this.s.over ? (p) => {
+        this.sel = 0;
+        this.look(p);
+        this.mark();
+      } : undefined,
+    });
   }
   /** Several moves can lead to one square: promotions, or one that spends a card. */
   private pickMove(ms: Move[]): void {
@@ -550,15 +604,16 @@ export class Battle {
     const notes: string[] = [];
     if (p.fr > 0) notes.push(`Can’t move for ${p.fr} more turn${p.fr > 1 ? 's' : ''}.`);
     if (p.burn) notes.push('On fire: it burns up after its next move.');
-    if (p.u.brave) notes.push('Brave Pawn: can’t be captured on the enemy’s first 5 turns.');
-    if (p.u.named) notes.push('Your named pawn: worth $8 if it is still here when you win.');
+    if (p.u.brave) notes.push(`Brave Pawn: can’t be captured on ${p.side ? 'your' : 'the enemy’s'} first 5 turns.`);
+    if (p.u.named && p.side === 0) notes.push('Your named pawn: worth $8 if it is still here when you win.');
     if (p.u.arch) notes.push('Can also move like a knight.');
     if (p.lent && p.side === 0) notes.push('Lent by a card. It leaves after this battle.');
-    readPiece(p.t, p.ups, { set: p.side ? (!this.unknown && this.run.foe!.who) || 'dark' : undefined, title: (p.side ? 'Enemy ' : 'Your ') + PIECE_NAME[p.t].toLowerCase(), notes });
+    readPiece(p.t, p.ups, { tip: p.side ? HIS : '', set: p.side ? (!this.unknown && this.run.foe!.who) || 'dark' : undefined, title: (p.side ? 'Enemy ' : 'Your ') + PIECE_NAME[p.t].toLowerCase(), notes });
   }
 
   // ------------------------------------------------------------ Turns
   private doArm(m: Move): void {
+    this.peek = 0;
     sfx('card');
     this.s = play(this.s, m);
     if (m.k === 'zug') toast('He has to move that piece next turn.');
@@ -590,6 +645,7 @@ export class Battle {
     this.s = { ...old, u: [{ ...old.u[0], ...(this.s.u[0].e44 ? { e44: 1 } : {}), ...(this.s.u[0].m47 ? { m47: 1 } : {}), ...(this.s.u[0].e45 ? { e45: 1 } : {}), [id]: 1 }, old.u[1]] };
     this.run.undo = null;
     this.sel = 0;
+    this.peek = 0;
     this.hint = null;
     this.planned = 0;
     this.keep();
@@ -605,6 +661,7 @@ export class Battle {
     this.busy = true;
     if (!this.s.bonus) this.run.undo = this.s;
     this.sel = 0;
+    this.peek = 0;
     this.hint = null;
     this.planned = 0;
     this.message('');
@@ -645,15 +702,25 @@ export class Battle {
       } else if (e.e === 'cap' && this.s.dead.some((p) => p.id === e.id && p.side === 1)) st.captures++;
     }
   }
+  /** What the message line says at rest on the player's turn. */
+  private standing(): string {
+    if (this.s.bonus) return BONUS[this.s.bonus.why] ?? 'You can move again.';
+    if (inCheck(this.s, 0)) return 'Check! Your king is under attack.';
+    return this.run.lesson ? LESSONS[this.run.lesson - 1]!.say : '';
+  }
   private async next(): Promise<void> {
     while (!this.dead) {
       if (this.s.over) return this.finish();
       if (this.s.turn === 0) {
         this.busy = false;
         this.hud();
-        if (this.s.bonus) this.message(BONUS[this.s.bonus.why] ?? 'You can move again.');
-        else if (inCheck(this.s, 0)) this.message('Check! Your king is under attack.');
-        else if (this.run.lesson) this.message(LESSONS[this.run.lesson - 1]!.say);
+        const t = this.standing();
+        if (t) this.message(t);
+        if (!settings.peeked && !this.run.lesson && known(this.s, 0).ps.some((p) => p.side === 1 && p.ups.length)) {
+          settings.peeked = true;
+          saveSettings();
+          toast('A gold symbol means that piece has an upgrade. Tap an enemy piece to see what it can do.', 'peektip');
+        }
         this.mark();
         if (isOn(this.run, 'm48') && !this.s.bonus && !this.planned) void this.readMind();
         return;

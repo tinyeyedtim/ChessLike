@@ -10,6 +10,7 @@ import { cardEl, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } fr
 import { battleMusic, dressBattle, fitBoard, theBoard } from './battle';
 import type { Mark } from './board';
 import { $, btn, h, modal, toast, wait } from './dom';
+import { foeBtn, foePage } from './foe';
 import { icon } from './icons';
 import { sfx } from './audio';
 import { game, save } from './store';
@@ -200,6 +201,9 @@ export class Setup {
     on(cv, 'pointercancel', up);
     on(cv, 'contextmenu', (e: MouseEvent) => {
       e.preventDefault();
+      if (document.querySelector('.back')) return;
+      if (down) clearTimeout(down.t);
+      down = null;
       read(b.at(e.clientX, e.clientY));
     });
     const ro = new ResizeObserver(() => fitBoard());
@@ -251,7 +255,7 @@ export class Setup {
     const set = f.who || 'dark';
     this.top.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : secret ? 'Unknown' : 'The enemy'), hearts(f.hp, f.hp))),
-      h('div', { class: 'chips' },
+      h('div', { class: 'chips' }, foeBtn(() => foePage({ who: f.who, secret, cards: mods, more: more > 0 || (f.kind === 'boss' && !scout), pieces: null, fog: f.fog })),
         boss ? h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)]) } }, boss.trait) : '',
         mods.map((m) => h('button', { type: 'button', class: 'chip ' + CARD[m]!.tier, on: { click: () => readCard(m) } }, CARD[m]!.name)),
         f.stacked ? h('span', { class: 'chip' }, 'Stacked: stronger, pays double') : f.rich ? h('span', { class: 'chip' }, icon('coin'), 'Rich: pays double') : '', f.walls ? h('span', { class: 'chip' }, icon('wall'), 'Walls') : '',
