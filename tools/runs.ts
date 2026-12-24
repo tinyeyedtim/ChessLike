@@ -2,6 +2,7 @@
 import { appendFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { BUFFS } from '../src/data/foes';
+import { T } from '../src/data/tuning';
 import { UPGRADES } from '../src/data/upgrades';
 import { Rng } from '../src/engine/rng';
 import type { PT } from '../src/engine/types';
@@ -9,6 +10,8 @@ import { botRun } from '../src/sim/bot';
 import { keepLimit, newMeta, type Meta } from '../src/run/run';
 
 const e = process.env;
+/** TUNE tries other numbers without editing the game, for example TUNE='{"winHeal":3}'. */
+if (e.TUNE) Object.assign(T, JSON.parse(e.TUNE));
 /** A save as it might look after winning `leg - 1` runs: a mixed army, a few upgrades each, one buff per win. */
 export function metaAt(leg: number, seed: number): Meta {
   const meta = newMeta();
@@ -32,7 +35,7 @@ export function batch(k: number): void {
     while (Date.now() < until) {
       seed++;
       try {
-        const { res } = botRun(metaAt(+(e.LEG ?? 1), seed), seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: 1500, enemyNodes: 1500 }, +(e.DIFF ?? 1));
+        const { res } = botRun(metaAt(+(e.LEG ?? 1), seed), seed, { level: { depth: +(e.DEPTH ?? 2), noise: 0.05, blunder: +(e.SLIP ?? 0), ms: 1e9 }, nodes: 1500, enemyNodes: +(e.NODES ?? 1500) }, +(e.DIFF ?? 1));
         appendFileSync(out, JSON.stringify({ seed, ...res }) + '\n');
       } catch (x) {
         appendFileSync(out, JSON.stringify({ seed, error: String(x) }) + '\n');

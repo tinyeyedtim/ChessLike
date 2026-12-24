@@ -44,7 +44,7 @@ await p.waitForSelector('#go');
 await p.evaluate(([from, leg, BOSS]) => { const g = window.__game, r = g.game.run; r.battle = +from; r.money = 60; if (+leg > 1) { r.leg = +leg; r.buffs = ['b1', 'b3']; }
   if (+leg >= 8) r.N = 10;
   if (BOSS) { r.boss = BOSS; r.bossKnown = false; }
-  if (+from > 5) { r.army = ['k', 'q', 'r', 'b', 'n', 'n', 'p', 'p', 'p'].map((t, i) => ({ id: i + 1, t, ups: i % 2 ? [] : [{ k: 'stout', r: 'ram', n: 'forkh', q: 'regal', b: 'gaze', p: 'spear' }[t]].filter(Boolean) })); r.nid = 20; r.hand = ['m25', 'x1', 'e25']; }
+  if (+from > 5) { r.room = 9; r.army = ['k', 'q', 'r', 'b', 'n', 'n', 'p', 'p', 'p'].map((t, i) => ({ id: i + 1, t, ups: i % 2 ? [] : [{ k: 'stout', r: 'ram', n: 'forkh', q: 'regal', b: 'gaze', p: 'spear' }[t]].filter(Boolean) })); r.nid = 20; r.hand = ['m25', 'x1', 'e25']; }
   g.route(); }, [from, leg, process.env.BOSS]);
 const LIMIT = +(process.env.LIMIT ?? 8);
 const phase = () => p.evaluate(() => window.__game.game.run?.phase);

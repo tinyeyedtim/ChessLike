@@ -153,7 +153,7 @@ body:has(.page) #toasts{top:auto;bottom:5.4rem}
 .msg{font-family:var(--f2);font-weight:700;min-height:1.35em}
 .acts{display:flex;flex-wrap:wrap;gap:.35rem}.acts:empty{display:none}
 .ability{font-size:.95rem;display:inline-flex;gap:.35rem;align-items:center;padding:.25em .7em}
-.bar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.turn{flex:1;opacity:.8}.calm{font-weight:700;color:#7a4a10}.calm.hot{color:var(--red)}
+.bar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.turn{flex:1;opacity:.8;white-space:nowrap}.calm{font-weight:700;color:#7a4a10;white-space:nowrap}@media (min-aspect-ratio:1/1){.bar .calm{order:1;flex:1 0 100%}}.calm.hot{color:var(--red)}
 .setuphead{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}.setuphead .btns{margin:0;flex-wrap:nowrap}
 .cardrow h3{font-size:1rem}.cardrow .strip{padding-block:.6rem .3rem}.setuphead .btns{margin-left:auto}@media (max-width:520px){.setuphead .pips{display:none}}.tipline{margin:0;font-size:.92rem}
 .setupview .low .strip{flex-wrap:wrap}

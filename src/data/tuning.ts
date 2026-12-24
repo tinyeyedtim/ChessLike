@@ -116,14 +116,18 @@ export const T = {
   buffChoices: 3,
 
   /** How far ahead the enemy thinks, and how often it slips, by part of the route. */
+  /** Squire enemies look this much less far ahead, but always at least 1. */
+  squireDepth: 0.7,
+  /** The most a Squire enemy's slip may cost, in pawns. Below 3, so it never misses a free piece. */
+  squireSlip: 2.6,
   ai: [
-    { depth: 1, noise: 1.1, blunder: 0.22, ms: 250 },
-    { depth: 2, noise: 1, blunder: 0.2, ms: 450 },
-    { depth: 2, noise: 0.8, blunder: 0.15, ms: 600 },
-    { depth: 2, noise: 0.6, blunder: 0.11, ms: 700 },
-    { depth: 2, noise: 0.4, blunder: 0.07, ms: 900 },
-    { depth: 3, noise: 0.25, blunder: 0.04, ms: 1100 },
-    { depth: 3, noise: 0.1, blunder: 0.01, ms: 1400 },
+    { depth: 1, noise: 1.1, blunder: 0.4, ms: 250 },
+    { depth: 1, noise: 1, blunder: 0.35, ms: 450 },
+    { depth: 1.2, noise: 0.8, blunder: 0.3, ms: 600 },
+    { depth: 1.35, noise: 0.6, blunder: 0.25, ms: 700 },
+    { depth: 1.5, noise: 0.4, blunder: 0.2, ms: 900 },
+    { depth: 2.5, noise: 0.25, blunder: 0.1, ms: 1100 },
+    { depth: 3, noise: 0.1, blunder: 0.02, ms: 1400 },
   ],
 };
 
@@ -148,8 +152,8 @@ export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: str
   { id: 'pawns', name: 'The Levy', pieces: ['k', 'p', 'p', 'p', 'p', 'p', 'p'], how: 'Win two runs in a row' },
 ];
 /** How well the enemy plays: `part` is the fifth of the route, `leg` the run, 1 to 10. Squire enemies slip more. */
-export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number } {
+export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number; slip?: number } {
   const at = Math.min(T.ai.length - 1, part + Math.floor((leg - 1) / 4));
   const l = T.ai[at]!;
-  return diff === 0 ? { ...l, noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.12 } : l;
+  return diff === 0 ? { ...l, depth: Math.max(1, l.depth - T.squireDepth), noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.3, slip: T.squireSlip } : l;
 }

@@ -70,14 +70,14 @@ describe('no draws', () => {
     expect(s.turn).toBe(0);
     expect(s.over).toBeNull();
   });
-  test('sudden death starts after 20 quiet turns, and the player wins ties with 1 health', () => {
+  test('sudden death starts after 5 quiet turns, and the player wins ties with 1 health', () => {
     let s = F('4k3/8/8/8/8/8/8/4K3 w - -', [], [], { hp: [3, 3] });
     const loop = [['e1', 'd1'], ['e8', 'd8'], ['d1', 'e1'], ['d8', 'e8']] as const;
     let i = 0;
     while (!s.over && i < 200) s = mv(s, loop[i % 4]![0], loop[i++ % 4]![1]);
     expect(s.over).toEqual({ win: 0, how: 'health' });
     expect(s.hp[0]).toBe(1);
-    expect(s.tn[0]).toBe(22);
+    expect(s.tn[0]).toBe(7);
   });
 });
 

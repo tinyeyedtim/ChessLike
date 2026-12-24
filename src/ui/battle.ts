@@ -1,10 +1,10 @@
 /** The battle screen: taps, previews, animation, the enemy's turns. */
 import { CARD } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
-import { aiLevel, partOf } from '../data/tuning';
+import { aiLevel, partOf, T } from '../data/tuning';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
-import { calmLeft, known, legal, play, visible } from '../engine/play';
+import { calmLeft, known, legal, play, SUDDEN_AFTER, visible } from '../engine/play';
 import type { Ev, Move, Piece, State } from '../engine/types';
 import { activeIds, endBattle, isOn, type Run } from '../run/run';
 import type { Ask } from './ai.worker';
@@ -295,8 +295,8 @@ export class Battle {
     this.el.acts.replaceChildren(...acts);
     const calm = calmLeft(s);
     this.el.bar.replaceChildren(
-      h('span', { class: 'turn' }, `Battle ${run.battle} · Turn ${Math.min(s.tn[0], s.tn[1]) + 1}`),
-      calm <= 10 ? h('span', { class: 'calm' + (calm <= 3 ? ' hot' : ''), title: 'After 20 quiet turns, both kings lose 1 health every turn until someone checks, captures or moves a pawn.' }, icon('hourglass'), calm ? `Sudden death in ${calm}` : 'Sudden death') : '',
+      h('span', { class: 'turn', title: `Battle ${run.battle} of ${T.lastBattle}` }, `Turn ${Math.min(s.tn[0], s.tn[1]) + 1}`),
+      h('span', { class: 'calm' + (calm <= 2 ? ' hot' : ''), title: `After ${SUDDEN_AFTER} quiet turns, both kings lose 1 health every turn until someone checks, captures or moves a pawn.` }, icon('hourglass'), calm ? `Sudden death in ${calm}` : 'Sudden death'),
       this.dangerBtn(),
       this.b.zoom > 1 ? btn(icon('zoom'), () => { this.b.setZoom(1, 0, 0); this.hud(); }, { class: 'round', title: 'Show the whole board' }) : '',
       btn('☰', () => this.menu(), { class: 'round', title: 'Menu' }));

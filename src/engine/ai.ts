@@ -2,21 +2,49 @@
  * The enemy's thinking. It works from `known()`, so it only uses what its side may see.
  * If the other king is hidden it imagines him on a random square it can't see.
  */
-import { genArms, inCheck, isPassed, kings, near, other, relY, VAL } from './moves';
-import { blank, children, clone, known, legal, play, visible } from './play';
+import { ALL8, attackedBy, dist, genArms, inCheck, isPassed, kings, near, other, relY, VAL } from './moves';
+import { blank, children, clone, known, legal, play, SUDDEN_AFTER, visible } from './play';
 import { Rng } from './rng';
 import type { Move, Side, State } from './types';
 
 export interface Level {
+  /** Moves it looks ahead. 1.5 means half its turns look 1 ahead and half look 2 ahead. */
   depth: number;
   noise: number;
+  /** Chance to pick a small mistake instead of the best move. Never a random move. */
   blunder: number;
+  /** The most a slip may cost, in pawns. */
+  slip?: number;
   ms: number;
 }
 const MATE = 1000;
+/** The usual limit for a slip. A free piece or an open checkmate is never missed. */
+const SLIP = 1.7;
 
 /** What a king's health is worth. The last points matter most. */
 const life = (hp: number): number => 3.2 * Math.sqrt(Math.max(0, hp));
+
+/**
+ * What makes the side that is ahead go for the king: drive him to the edge, bring your own king,
+ * and take away his squares. Read from the losing king's side of the board.
+ */
+function hunt(s: State, hunter: Side, by: number): number {
+  const prey = kings(s, other(hunter))[0];
+  const own = kings(s, hunter)[0];
+  if (!prey || !own || s.fog[other(hunter)]) return 0;
+  const N = s.N;
+  const x = prey.sq % N;
+  const y = (prey.sq / N) | 0;
+  const mid = (N - 1) / 2;
+  let v = 0.14 * (Math.abs(x - mid) + Math.abs(y - mid)) + 0.1 * (N - dist(s, own.sq, prey.sq));
+  if (s.ps.length <= 8)
+    for (const [dx, dy] of ALL8) {
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < 0 || cy < 0 || cx >= N || cy >= N || attackedBy(s, cy * N + cx, hunter)) v += 0.07;
+    }
+  return v * Math.min(1, by / 4);
+}
 
 function score(s: State, side: Side): number {
   let v = 0;
@@ -24,6 +52,8 @@ function score(s: State, side: Side): number {
   const mid = (N - 1) / 2;
   let n0 = 0;
   let n1 = 0;
+  let lead = 0;
+  const goal = [s.fog[1] ? -1 : kings(s, 1)[0]?.sq ?? -1, s.fog[0] ? -1 : kings(s, 0)[0]?.sq ?? -1];
   for (const p of s.ps) {
     let x = VAL[p.t];
     const cx = Math.abs((p.sq % N) - mid);
@@ -40,16 +70,29 @@ function score(s: State, side: Side): number {
         x -= 0.05 * (mid - cy);
       }
     } else {
+      if (goal[p.side]! >= 0) x += 0.05 * (N - dist(s, p.sq, goal[p.side]!));
       x += 0.05 * (N - cx - cy) + 0.02 * relY(s, p.side, p.sq);
       if (p.fr > 0) x -= 0.4;
       x += 0.35 * p.ups.length;
     }
     if (p.side === 0) n0++;
     else n1++;
+    lead += p.side === 0 ? VAL[p.t] : -VAL[p.t];
     v += p.side === side ? x : -x;
   }
   v += (n0 > n1 ? 0.15 : n1 > n0 ? -0.15 : 0) * (side === 0 ? 1 : -1);
+  if (Math.abs(lead) >= 2) {
+    const up: Side = lead > 0 ? 0 : 1;
+    v += hunt(s, up, Math.abs(lead)) * (up === side ? 1 : -1);
+  }
   v += life(s.hp[side]) - life(s.hp[other(side)]);
+  // As sudden death comes closer, quiet moves suit whoever has more health. The other side must act.
+  const near0 = s.quiet / (SUDDEN_AFTER * 2);
+  if (near0 > 0.3) {
+    const soon = (x: Side): number => life(s.hp[x]) - life(s.hp[x] - 2);
+    const tie = s.hp[0] === s.hp[1] ? (side === 0 ? 0.3 : -0.3) : 0;
+    v += Math.min(1.5, near0) * (soon(other(side)) - soon(side) + tie);
+  }
   return v;
 }
 
@@ -156,13 +199,20 @@ export function think(real: State, lv: Level, r: Rng, maxNodes = 60000): Thought
     return { m, n, v: order(s, m, n) };
   });
   list.sort((a, b) => b.v - a.v);
+  // Every enemy, even the first one, takes a checkmate it can see.
+  if (!real.fog[other(me)])
+    for (const k of list)
+      if (k.n.over ? k.n.over.win === me : k.n.turn !== me && inCheck(k.n, k.n.turn) && !children(k.n).length)
+        return [{ m: k.m, v: MATE }, ...list.filter((o) => o !== k).map((o) => ({ m: o.m, v: 0 }))];
+  // Slips need honest scores further down the list.
+  const slack = lv.blunder || lv.noise > 0.6 ? (lv.slip ?? SLIP) + 0.1 : 0.6;
   for (let d = 1; d <= lv.depth && !c.stop; d++) {
     const next: typeof list = [];
     let alpha = -Infinity;
     for (const k of list) {
       const same = k.n.turn === me && !k.n.over;
       // A little slack keeps scores honest for moves close to the best one.
-      const a = alpha - 0.6;
+      const a = alpha - slack;
       const v = k.n.over
         ? (k.n.over.win === me ? MATE : -MATE)
         : same ? search(k.n, d - 1, a, Infinity, 1, c) : -search(k.n, d - 1, -Infinity, -a, 1, c);
@@ -177,8 +227,10 @@ export function think(real: State, lv: Level, r: Rng, maxNodes = 60000): Thought
 }
 
 /** Picks what to do: a move, or an ability to switch on first. */
-export function choose(real: State, lv: Level, seed: number, maxNodes?: number): Move {
+export function choose(real: State, level: Level, seed: number, maxNodes?: number): Move {
   const r = new Rng(seed);
+  const whole = Math.floor(level.depth);
+  const lv: Level = { ...level, depth: whole + (level.depth > whole && r.chance(level.depth - whole) ? 1 : 0) };
   const list = think(real, lv, r, maxNodes);
   if (!list.length) return { k: 'pass' };
   if (list.length === 1) return list[0]!.m;
@@ -211,13 +263,14 @@ export function choose(real: State, lv: Level, seed: number, maxNodes?: number):
   }
 
   if (lv.blunder && r.chance(lv.blunder)) {
-    const ok = list.filter((t) => t.v > -MATE + 50);
+    const ok = list.filter((t) => t.v > -MATE + 50 && t.v >= list[0]!.v - (lv.slip ?? SLIP));
     if (ok.length) return r.pick(ok).m;
   }
   if (!lv.noise) return list[0]!.m;
   let best = list[0]!;
   let top = -Infinity;
   for (const t of list) {
+    if (t.v < list[0]!.v - (lv.slip ?? SLIP)) continue;
     const v = t.v + (Math.abs(t.v) > MATE - 50 ? 0 : (r.f() + r.f() - 1) * lv.noise);
     if (v > top) {
       top = v;

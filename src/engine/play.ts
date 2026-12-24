@@ -17,7 +17,8 @@ import { nextRand } from './rng';
 import type { Bonus, Ev, How, Move, Piece, PT, Side, State } from './types';
 
 export const MAX_CHECK = 5;
-export const SUDDEN_AFTER = 20;
+/** Quiet turns before both kings start losing health. */
+export const SUDDEN_AFTER = 5;
 export const STALE_DAMAGE = 3;
 
 export function clone(s: State): State {

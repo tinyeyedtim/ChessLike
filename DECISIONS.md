@@ -154,3 +154,14 @@ Agreed with the owner:
 Chosen by Claude, the owner may change them:
 - Legendary: 2% each time free cards are offered (about 1 run in 6). Never in shops, never for enemies. The enemy's army does not grow to match them.
 - Sister Queens (two queens join, gone for good if captured), Living Wall (a square of pawns around your king every battle), Second Dawn (once per run, get back up when you would lose).
+
+## Faster battles and a real chess opponent (2026-12-24). This beats everything above.
+
+Asked for by the owner on 2026-12-23:
+- **Sudden death after 5 quiet turns**, was 20. It hurts both kings, and the countdown always shows. If both run out together the player wins with 1 health.
+- **The enemy plays chess from battle 1.** It always takes an open checkmate or a free piece, chases the king when it is ahead, and acts before sudden death if it has less health. It never uses what fog hides.
+
+Chosen by Claude while building:
+- **Slips are small mistakes, not random moves.** A slip costs at most 1.7 pawns on King and 2.6 on Squire, always less than a free knight.
+- **In-between thinking depths.** 1.5 means half the turns look 1 move ahead and half look 2. Reason: going from 1 to 2 for all turns was the jump in difficulty around the middle of a run.
+- **Measured, run 1, computer test player:** King 8.4% of 296 runs (was 8.2%), 10.6 turns a battle (was 13.0). Squire 28.7% of 491 runs (was 34.7%), 10.0 turns (was 11.1). Squire is a little harder than before; the owner's own test decides.
