@@ -20,9 +20,11 @@ TRY THESE (about 15 minutes)
 [ ] Tap a piece, then a square. Then try dragging one.
 [ ] Hold your finger on a piece and on a card to read them.
 [ ] Pinch to zoom in on the board, then tap the magnifier to zoom out.
+[ ] Play the lesson. Can you read the text while you play?
+[ ] Pick your own colors in "Your chess set".
 [ ] Visit the shop after battle 2. Is everything easy to tap and read?
 [ ] Lock the phone in the middle of a fight, wait a minute, and unlock it.
-[ ] Close the page and open it again. "Continue" should bring you back.
+[ ] Close the page and open it again. Opening the book should bring you back.
 
 TELL ME
 - What kind of phone it is.

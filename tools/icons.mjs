@@ -1,14 +1,8 @@
-// Draws the app icons. node tools/icons.mjs
+// A page with every icon and its name. node tools/icons.mjs -> .tools/shots/icons.jpg
 import { chromium } from '@playwright/test';
-import { mkdirSync, readFileSync } from 'node:fs';
-mkdirSync('public/icons', { recursive: true });
-const king = readFileSync('public/art/pieces/light-k-color.webp', 'base64');
-const b = await chromium.launch();
-for (const [f, s, pad] of [['icon-192', 192, 0.04], ['icon-512', 512, 0.04], ['icon-180', 180, 0], ['icon-mask-512', 512, 0]]) {
-  const p = await b.newPage({ viewport: { width: s, height: s } });
-  const r = pad ? s * 0.2 : 0;
-  await p.setContent(`<body style="margin:0;background:transparent"><div style="position:absolute;inset:${s * pad}px;border-radius:${r}px;background:radial-gradient(circle at 40% 30%,#7a3040,#34121b 80%);display:grid;place-items:center;box-shadow:inset 0 0 0 ${s * 0.02}px #34121b,inset 0 0 0 ${s * 0.04}px #d8a33e"><img style="height:${pad ? 78 : 62}%" src="data:image/webp;base64,${king}"></div>`);
-  await p.waitForTimeout(150);
-  await p.screenshot({ path: `public/icons/${f}.png`, omitBackground: true });
-}
-await b.close();
+import { createServer } from 'vite';
+const v = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { ICON } = await v.ssrLoadModule('/src/ui/icons.ts'); await v.close();
+const b = await chromium.launch({ channel: 'chromium' }), p = await b.newPage({ viewport: { width: 1500, height: 900 } });
+await p.setContent(`<body style="margin:8px;background:#ecdfc1;color:#241812;font:13px sans-serif;display:grid;grid-template-columns:repeat(16,1fr);gap:8px;text-align:center">${Object.entries(ICON).map(([n, d]) => `<div><svg viewBox="0 0 24 24" width="50" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.trim().startsWith('<') ? d : `<path d="${d}"/>`}</svg><br>${n}</div>`).join('')}`);
+await p.screenshot({ path: '.tools/shots/icons.jpg', type: 'jpeg', quality: 85, fullPage: true }); console.log(Object.keys(ICON).length, 'icons'); await b.close();

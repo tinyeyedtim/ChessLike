@@ -165,3 +165,12 @@ Chosen by Claude while building:
 - **Slips are small mistakes, not random moves.** A slip costs at most 1.7 pawns on King and 2.6 on Squire, always less than a free knight.
 - **In-between thinking depths.** 1.5 means half the turns look 1 move ahead and half look 2. Reason: going from 1 to 2 for all turns was the jump in difficulty around the middle of a run.
 - **Measured, run 1, computer test player:** King 8.4% of 296 runs (was 8.2%), 10.6 turns a battle (was 13.0). Squire 28.7% of 491 runs (was 34.7%), 10.0 turns (was 11.1). Squire is a little harder than before; the owner's own test decides.
+
+## Art, lesson, offline and later runs (2026-12-24)
+
+Chosen by Claude while building, the owner may change them:
+- **Card pictures:** 153 scenes drawn in code from the game's own pieces and props, one per card. No downloads.
+- **Your colors:** cloth, trim and body can be changed on any chess set. If your colors are too close to the enemy's, your pieces get a gold outline. Against an unknown boss the game compares with the dark set, so the outline gives nothing away.
+- **The lesson** is three tiny battles: every check hurts, checkmate still wins, fog. Sudden death is explained at the end. It is offered once at the first New game, can be skipped at any time, and stays in the menu.
+- **Offline play:** the game downloads everything (about 90 MB) quietly after it opens. On mobile data it waits for a yes in Settings, where the browser can tell. iPhones can't tell. A new version is offered with a notice and never loads by itself.
+- **Later runs get harder in small steps.** The enemy's skill moves one step along its table every 6 runs, a little each run. Before, it jumped at runs 5 and 9.

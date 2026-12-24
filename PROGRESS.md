@@ -1,13 +1,13 @@
 # Progress
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 
 ## Done
 
 - Tools: portable Node in `.tools/node`, TypeScript, Vite, PixiJS, Vitest, Playwright with three browsers, ffmpeg. Git is set up.
 - Music copied, evened out and converted into `public/music`.
 - Rules engine, computer opponent, all 150 cards, upgrades, 12 underbosses, 10 special bosses, buffs, difficulties, shop and full-run logic (`src/engine`, `src/data`, `src/run`).
-- Tests: chess move counts, every card alone, 34 rule tests. Every pair of battle cards was tried in 18,632 computer-played battles with no errors. Instant cards and Copycat are not in that pair test.
+- Tests: chess move counts, every card alone, 34 rule tests. Every pair of battle cards was tried in 18,632 computer-played battles with no errors.
 - Art tools in `tools/art`. First drafts of the pieces and all 25 scenes, shown in `.tools/art-preview/LOOK.html`.
 
 - New structure in the rules: 10 runs (now 15 battles each, see below), one final boss, stacking buffs, Squire and King, 7 cards, selling and trading in. 191 tests pass.
@@ -16,28 +16,32 @@ Last updated: 2026-12-22
 - **10-battle runs:** underbosses at 4 and 7, only they make the army bigger, recruiting and shops swap or replace, a card after every win, 3 legendary cards. 204 tests pass. The test player wins 7% of run 1 on King, 34% on Squire, 4% of run 4, 0 of 33 at run 8 (before the enemy was slowed a little).
 - Double-click starters and test guides for computer and phone.
 
-## Next (saved 2026-12-22, in this order)
+- **The agreed plan to finish (2026-12-24), all six steps:** the enemy plays real chess and sudden death comes after 5 quiet turns; 153 card pictures, the merchant in 5 stages, your own colors; a playable lesson, offline play with an update notice; tests for every pair of instant cards and for Copycat with every card it can copy; style guide. 354 tests pass.
+- Checked in Chromium, Firefox and WebKit (Safari's engine) at phone and computer sizes, a tablet and a very wide screen. Reload in the middle of a fight gives the same position back. On a slow connection (1.6 Mbit) the book shows after 3 seconds and the first move after 7.
 
-The owner wants the whole build finished before their next test.
+## Next
 
-1. Look at the new 10-battle version in the browser at 3 sizes (map, swap pop-ups, legendary cards). Only the automatic tests have been run on it. `tools/play.mjs` still sets a mid army for "from battle > 5" and needs `r.room = 9` there. Update COMPUTER TEST.txt and PHONE TEST.txt from 15 to 10 battles (underbosses 4 and 7).
-2. Card pictures: 153 small scenes, about 480x236, into `public/art/cards/<id>.webp` (the cards already look for them). Plan: a new `tools/art/group-cards.js` with one hand-planned scene per card, built from PIECES (pieces.js), prop (props.js) and Art/finish (kit.js). Easy cards use the ink version, the others color. Render with `node tools/art/render.mjs group-cards`.
-3. Merchant in 5 stages, `public/art/merchant/0-4.webp` (the shop already looks for them). Margin creatures (snail, rabbit, crow props exist).
-4. Color picker for chess sets: cloth, trim, body, with an outline when too close to the enemy. `settings.look` has the fields; pieces are pictures, so they need recoloring when loaded.
-5. Tutorial, offline play with an update notice (vite.config.ts is ready, `offline.ts` is not written), STYLE_GUIDE.md.
-6. Difficulty of later runs, tests for instant cards and Copycat in a run, kept browser tests, slow-connection check, final report.
+The owner tests on a computer and a real phone. Then: fix what they find and tune the difficulty from their results.
+
+## Measured difficulty (simple computer player on King, 2026-12-24)
+
+- Run 1: 8.4% won of 296. On Squire 28.7% of 491.
+- Run 2: 8.4% of 178 (just before the smoother climb). Run 4: 5.3% of 114. Run 7: 3.4% of 58. Run 10: 0 of 20.
+- A test player that thinks harder won 2 of 11 at run 7. Few games, so these late numbers are rough.
 
 ## Known problems
 
-- Old numbers from the 15-battle version: a simple computer player wins 5.5% of runs on King (220 runs) and about 18% on Squire (93 runs, before the last underboss changes). On King it wins 84% at battle 5, 68% at 10 and 48% at 15 (few games reach 15). Average battle 13 turns, was 19.
-- Cards show a symbol where their picture will go. The merchant has words but no portrait.
-- With the computer's own test player, King runs are still hard; the owner's results matter more.
-- Not tested on a real phone yet. Loading time on a slow connection isn't measured.
-- Offline play isn't switched on yet.
-- Instant cards and Copycat still need run-level pair tests.
-- The music files don't name their performer or license. See DECISIONS.md.
+- Runs 8 to 10 may be too hard. No test player has won run 10 yet.
+- Never tried on a real phone: speed, heat, sound and touch.
+- Offline play only works on this computer or at an https address, so the phone test over Wi-Fi can't show it.
+- Money and card strength were not measured card by card.
+- The music files marked unconfirmed don't name their performer or license. See CREDITS.md.
+
+## Browser checks (start `node tools/serve.mjs quiet` first)
+
+`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`.
 
 ## How to continue
 
 1. Read `S:\Chesslike\CLAUDE.md`, then DECISIONS.md and PLAN.md.
-2. Pick up at the first unticked box in PLAN.md.
+2. Pick up at "Next" above.

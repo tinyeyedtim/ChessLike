@@ -12,7 +12,7 @@ import { buffEl, cardEl, pimg, unitEl } from './bits';
 import { theBoard } from './battle';
 import { $, btn, h, modal, toast } from './dom';
 import { icon } from './icons';
-import { setOnStored, stored } from './offline';
+import { asking, setOnStored, storeAll, stored } from './offline';
 import { PARTS, prepare, SWATCHES } from './paint';
 import { page } from './runview';
 import { setScene } from './stage';
@@ -209,9 +209,10 @@ export function settingsView(back: Go): void {
     })), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
 }
 function offlineLine(): HTMLElement {
-  const p = h('p', { class: 'dim', id: 'offline' });
+  const p = h('div', { id: 'offline' });
   const draw = (): void => {
-    p.textContent = stored < 0 ? 'Offline play isn’t possible at this address. It needs one that starts with https.' : stored >= 1 ? 'Ready to play without internet.' : `Getting ready to play without internet: ${Math.floor(stored * 100)}%.`;
+    const t = stored < 0 ? 'Offline play isn’t possible at this address. It needs one that starts with https.' : stored >= 1 ? 'Ready to play without internet.' : asking ? 'You seem to be on mobile data. The whole game is about 90 MB.' : `Getting ready to play without internet: ${Math.floor(stored * 100)}%.`;
+    p.replaceChildren(h('p', { class: 'dim' }, t), ...(asking && stored < 1 ? [btn('Download it now', () => void storeAll(true).catch(() => undefined))] : []));
   };
   draw();
   setOnStored(() => { if (p.isConnected) draw(); });

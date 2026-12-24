@@ -3,7 +3,7 @@
  * all pictures and music. When a new version is ready, a small notice offers it. It never reloads by itself.
  */
 import { registerSW } from 'virtual:pwa-register';
-import { btn, h, wait } from './dom';
+import { btn, h, toast, wait } from './dom';
 
 /** 0 to 1, or -1 where offline play isn't possible (an address without https, or a private window). */
 export let stored = -1;
@@ -16,32 +16,48 @@ const tell = (v: number): void => {
   onStored();
 };
 
-/** Fetches everything once so it is there without internet. Skipped when the player asked to save data. */
-async function storeAll(): Promise<void> {
-  const list = (await (await fetch('./files.json')).json()) as string[];
+type Net = { saveData?: boolean; type?: string };
+/** Mobile data, or a phone set to save data, where the browser can tell. iPhones can't. */
+export const costly = (n?: Net): boolean => !!n && (!!n.saveData || n.type === 'cellular');
+
+/** True while the player still has to say yes, because the download could cost them. */
+export let asking = false;
+let going = false;
+/** Fetches everything once, so it is there without internet. */
+export async function storeAll(yes = false): Promise<void> {
+  if (going || stored < 0) return;
+  const answer = await fetch('./files.json');
+  if (!answer.ok) return;
+  const list = (await answer.json()) as string[];
   const have = new Set<string>();
   for (const n of ['art', 'music']) for (const r of await (await caches.open(n)).keys()) have.add(decodeURI(new URL(r.url).pathname));
-  const path = (f: string): string => decodeURI(new URL(f, location.href).pathname);
-  const todo = list.filter((f) => !have.has(path(f)));
+  const todo = list.filter((f) => !have.has(decodeURI(new URL(f, location.href).pathname)));
   let left = todo.length;
+  asking = left > 0 && !yes && costly((navigator as { connection?: Net }).connection);
   tell(1 - left / list.length);
-  const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (saver) return;
+  if (!left || asking || going) return;
+  going = true;
   const next = async (): Promise<void> => {
-    for (let f = todo.shift(); f; f = todo.shift()) {
-      // Never slow down a page that is still loading or being played in.
+    let fails = 0;
+    for (let f = todo.shift(); f && fails < 20; f = todo.shift()) {
+      // It waits while the page is hidden or the connection is gone.
       while (document.hidden || !navigator.onLine) await wait(4000);
-      const kind = f.startsWith('art/') ? 'art' : 'music';
       const r = await fetch('./' + f).catch(() => null);
       if (r?.status === 200) {
-        await (await caches.open(kind)).put(new URL(f, location.href).href, r);
+        await (await caches.open(f.startsWith('art/') ? 'art' : 'music')).put(new URL(f, location.href).href, r);
         left--;
         tell(1 - left / list.length);
-      } else await wait(3000);
+      } else {
+        // Try this one again later.
+        todo.push(f);
+        fails++;
+        await wait(3000);
+      }
       await wait(60);
     }
   };
-  await Promise.all([next(), next()]);
+  await Promise.all([next(), next()]).finally(() => { going = false; });
+  if (!left) toast('Ready to play offline.');
 }
 
 function notice(update: () => void): void {

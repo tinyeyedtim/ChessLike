@@ -7,15 +7,19 @@ START
    Keep the black window open while you play. Close it when you're done.
 
 WHAT'S NEW
-- 10 battles in a run, underbosses at 4 and 7. Only underbosses make your army bigger.
-- 3 legendary cards. They are very rare.
-- The map shows what is different about each battle. Click a circle to read it.
-- Enemies have cards, and small gold seals on their pieces are upgrades.
-- After a win you can recruit a piece you captured. It keeps its upgrades.
-- A run you had going starts over, because the rules changed.
+- The enemy plays real chess from battle 1. It takes free pieces and checkmates.
+- Sudden death: after 5 turns with no check, capture or pawn move,
+  both kings lose 1 health every turn. The countdown always shows.
+- Every card has a picture, and the merchant has a face.
+- A short lesson for new players. You can skip it.
+- Your own colors: menu, "Your chess set", scroll down.
+- The game downloads itself, so it also works with the internet off.
 
 TRY THESE (about 20 minutes)
 [ ] Open the book. Do you hear music?
+[ ] Play the lesson. Is it clear? Is it too long?
+[ ] Pick your own colors, then pick very dark ones. Can you still tell
+    your pieces from the enemy's?
 [ ] New game, Squire, Begin, Go to battle 1.
 [ ] Move your pieces around before the fight, then press Fight.
 [ ] Click a piece, then a square. Then try dragging a piece instead.
@@ -25,9 +29,10 @@ TRY THESE (about 20 minutes)
 [ ] Capture a piece with a gold seal, win, and recruit it.
 [ ] Reach the first underboss at battle 4.
 [ ] Close the browser in the middle of a fight and start again.
-    "Continue" should put you back in the same position.
+    Opening the book should put you back in the same position.
 
 TELL ME
 - Was anything confusing, ugly, too small or too slow?
-- Do battles feel faster now, and different from each other? Were they too easy or too hard?
+- Does the enemy feel like a chess player now? Is 5 quiet turns right?
+- Do battles feel faster, and different from each other? Were they too easy or too hard?
 - If something breaks: what did you just click, and what did you see?
