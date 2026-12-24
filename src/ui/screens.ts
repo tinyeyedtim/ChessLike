@@ -6,12 +6,13 @@ import { PIECE_NAME } from '../data/upgrades';
 import { SUDDEN_AFTER } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { PT } from '../engine/types';
-import { buffDue, buffOffer, keepLimit, newRun, practiceRun, type Run } from '../run/run';
+import { buffDue, buffOffer, keepLimit, lessonRun, newRun, practiceRun, type Run } from '../run/run';
 import { levels, music, nowPlaying, sfx, wake } from './audio';
 import { buffEl, cardEl, pimg, unitEl } from './bits';
 import { theBoard } from './battle';
 import { $, btn, h, modal, toast } from './dom';
 import { icon } from './icons';
+import { setOnStored, stored } from './offline';
 import { PARTS, prepare, SWATCHES } from './paint';
 import { page } from './runview';
 import { setScene } from './stage';
@@ -39,6 +40,17 @@ export function bookView(go: Go): void {
 }
 
 export function menuView(route: Go): void {
+  const lesson = (): void => {
+    if (game.run && !game.run.lesson) return toast('Finish or leave your run first.');
+    game.run = lessonRun(1);
+    save();
+    route();
+  };
+  const begin = (): void => {
+    if (settings.taught || game.meta.runs) return startView(route, back);
+    const shut = modal('First time here?', [h('p', null, 'Three small battles show what is different from normal chess. It takes about two minutes.'),
+      h('div', { class: 'btns' }, btn('Show me', () => { shut(); lesson(); }, { class: 'gold', id: 'learn' }), btn('I’ll find out', () => { shut(); settings.taught = true; saveSettings(); startView(route, back); }))]);
+  };
   theBoard().show(false);
   void setScene('menu', { color: 1 });
   music('menu');
@@ -47,12 +59,12 @@ export function menuView(route: Go): void {
   const item = (label: string, f: Go, o: { gold?: boolean; note?: string; id?: string } = {}): HTMLElement => btn([label, o.note && h('small', null, o.note)], () => { sfx('page'); f(); }, { class: 'mitem' + (o.gold ? ' gold' : ''), id: o.id });
   page('menu', h('h1', { class: 'logo' }, 'Chesslike'),
     h('nav', { class: 'mlist' },
-      run ? item('Continue', route, { gold: true, note: run.practice ? 'Practice battle' : `Run ${run.leg}, battle ${run.battle} of ${T.lastBattle}`, id: 'continue' })
-        : item(meta.streak ? `Start run ${meta.streak + 1}` : 'New game', () => startView(route, back), { gold: true, note: meta.streak ? `${meta.streak} king${meta.streak > 1 ? 's' : ''} beaten in a row` : 'Ten kings, one after another', id: 'new' }),
+      run ? item('Continue', route, { gold: true, note: run.lesson ? 'The lesson' : run.practice ? 'Practice battle' : `Run ${run.leg}, battle ${run.battle} of ${T.lastBattle}`, id: 'continue' })
+        : item(meta.streak ? `Start run ${meta.streak + 1}` : 'New game', begin, { gold: true, note: meta.streak ? `${meta.streak} king${meta.streak > 1 ? 's' : ''} beaten in a row` : 'Ten kings, one after another', id: 'new' }),
       run && item('New game', () => {
         const shut = modal('Leave this run?', [h('p', null, 'The run you’re in will be lost.'), h('div', { class: 'btns' }, btn('Start over', () => { shut(); if (run.practice || run.diff === 0) { /* keeps the journey */ } else { meta.streak = 0; meta.carry = null; } game.run = null; save(); back(); }), btn('Keep playing', () => shut(), { class: 'gold' }))]);
       }),
-      item('How to play', howView),
+      item('How to play', howView), item('Lesson', lesson, { id: 'lesson' }),
       item('Your chess set', () => setsView(back)), item('Collection', () => collectionView(back)), item('Past runs', () => historyView(back)),
       item('Practice on the big board', () => { if (run && !run.practice) return toast('Finish or leave your run first.'); game.run = practiceRun(newSeed()); save(); route(); }),
       item('Settings', () => settingsView(back))));
@@ -187,7 +199,7 @@ export function settingsView(back: Go): void {
   const now = nowPlaying();
   page('list settings', h('h1', null, 'Settings'), slide('Music', 'music'), slide('Sounds', 'sfx'), flip('Mute everything', 'mute'), now.track ? h('p', { class: 'dim' }, 'Now playing: ' + now.track.replace(/\.mp3$/, '')) : '',
     flip('Fast animations', 'fast'), flip('Calm effects', 'low', 'Less movement. Easier on older phones.'), flip('Screen shake', 'shake'), flip('Larger text', 'big'), flip('Easy-to-read font', 'plain'), flip('Show damage before a move', 'preview'),
-    h('h3', null, 'Your save'), h('p', { class: 'dim' }, 'The game saves by itself after every move, on this device. To move to another device, download the save and load it there.'),
+    offlineLine(), h('h3', null, 'Your save'), h('p', { class: 'dim' }, 'The game saves by itself after every move, on this device. To move to another device, download the save and load it there.'),
     h('div', { class: 'btns' }, btn('Download save', () => {
       const a = h('a', { href: URL.createObjectURL(new Blob([backupText()], { type: 'application/json' })), download: 'chesslike-save.json' });
       a.click();
@@ -195,6 +207,15 @@ export function settingsView(back: Go): void {
     }), btn('Load save', () => file.click()), file, btn('Erase everything', () => {
       const shut = modal('Erase everything?', [h('p', null, 'Your run, chess sets, unlocks and history will be gone for good.'), h('div', { class: 'btns' }, btn('Erase', () => { wipe(); settings.look = { set: 'light' }; saveSettings(); shut(); back(); }), btn('Keep my save', () => shut(), { class: 'gold' }))]);
     })), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
+}
+function offlineLine(): HTMLElement {
+  const p = h('p', { class: 'dim', id: 'offline' });
+  const draw = (): void => {
+    p.textContent = stored < 0 ? 'Offline play isn’t possible at this address. It needs one that starts with https.' : stored >= 1 ? 'Ready to play without internet.' : `Getting ready to play without internet: ${Math.floor(stored * 100)}%.`;
+  };
+  draw();
+  setOnStored(() => { if (p.isConnected) draw(); });
+  return p;
 }
 export function applySettings(): void {
   void prepare();

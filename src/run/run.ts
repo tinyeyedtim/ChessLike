@@ -2,7 +2,9 @@
 import { CARD, CARDS, COMBOS, PRICE, type Card, type Tier } from '../data/cards';
 import { BOSSES, BUFFS, UNDERBOSSES } from '../data/foes';
 import { ARMIES, T, TIERS, kindOf, row, shopAfter, type BattleKind } from '../data/tuning';
+import { LESSONS } from '../data/lessons';
 import { MAX_UPS, UPGRADES } from '../data/upgrades';
+import { make, sq } from '../engine/make';
 import { VAL } from '../engine/moves';
 import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
@@ -114,6 +116,8 @@ export class Run {
   reward: Reward | null = null;
   shop: Shop | null = null;
   practice = false;
+  /** Which part of the lesson for new players this is, from 1. 0 for real play. */
+  lesson = 0;
   stats: Stats = { moves: 0, checks: 0, damage: 0, taken: 0, captures: 0, beaten: [], best: '', bestDamage: 0, earned: 0 };
 
   static load(o: object): Run {
@@ -935,6 +939,19 @@ export function practiceRun(seed: number, N = 10): Run {
     first: r.chance(0.5) ? 0 : 1, seed: r.int(2 ** 31), ups: [], walls: 0, rich: false, stacked: false,
   };
   run.phase = 'setup';
+  return run;
+}
+/** One part of the lesson for new players: a small set position, no rewards. */
+export function lessonRun(n: number): Run {
+  const l = LESSONS[n - 1]!;
+  const run = practiceRun(n * 97, 6);
+  run.lesson = n;
+  run.battle = 1;
+  run.hp = maxHp(run);
+  run.foe = { ...run.foe!, battle: 1, hp: l.hp, fog: !!l.fog, first: 0 };
+  const put = (list: typeof l.mine, side: 0 | 1) => list.map(([t, q]) => ({ t, side, sq: sq(q, 6) }));
+  run.state = make({ N: 6, put: [...put(l.mine, 0), ...put(l.his, 1)], first: 0, hp: [run.hp, l.hp], max: [run.hp, l.hp], fog: [false, !!l.fog], seed: n * 31 });
+  run.phase = 'battle';
   return run;
 }
 export { kindOf };

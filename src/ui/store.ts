@@ -12,6 +12,8 @@ export interface Settings {
   plain: boolean;
   symbols: boolean;
   preview: boolean;
+  /** Has seen the lesson, or chose to skip it. */
+  taught: boolean;
   /** The chess set the player uses. Looks only. */
   look: { set: string; cloth?: string; trim?: string; body?: string };
 }
@@ -40,7 +42,7 @@ const write = (k: string, v: unknown): void => {
 };
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const settings: Settings = {
-  music: 0.6, sfx: 0.8, mute: false, fast: false, low: calm, shake: !calm, big: false, plain: false, symbols: true, preview: true, look: { set: 'light' },
+  music: 0.6, sfx: 0.8, mute: false, fast: false, low: calm, shake: !calm, big: false, plain: false, symbols: true, preview: true, taught: false, look: { set: 'light' },
   ...read<Partial<Settings>>('settings'),
 };
 export const saveSettings = (): void => write('settings', settings);

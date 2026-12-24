@@ -2,11 +2,12 @@
 import { CARD } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
 import { aiLevel, partOf, T } from '../data/tuning';
+import { LESSONS } from '../data/lessons';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
 import { calmLeft, known, legal, play, SUDDEN_AFTER, visible } from '../engine/play';
 import type { Ev, Move, Piece, State } from '../engine/types';
-import { activeIds, endBattle, isOn, type Run } from '../run/run';
+import { activeIds, endBattle, isOn, lessonRun, type Run } from '../run/run';
 import type { Ask } from './ai.worker';
 import { danger, drive, music, sfx } from './audio';
 import { hearts, mySet, pimg, readCard, readPiece } from './bits';
@@ -15,7 +16,7 @@ import { $, btn, h, hold, modal, say, toast, wait } from './dom';
 import { icon } from './icons';
 import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
-import { game, save, settings } from './store';
+import { game, save, saveSettings, settings } from './store';
 import { foeName, nameOf } from './words';
 
 let board: BoardView | null = null;
@@ -291,12 +292,13 @@ export class Battle {
       if (isOn(run, 'e44') && !s.u[0].e44) acts.push(this.act('Hint', 'bulb', CARD.e44!.text, () => void this.doHint()));
       if (run.undo && isOn(run, 'm47') && !s.u[0].m47) acts.push(this.act('Take It Back', 'undo', CARD.m47!.text, () => this.doUndo('m47')));
       else if (run.undo && isOn(run, 'e45') && !s.u[0].e45) acts.push(this.act('Butterfingers', 'undo', CARD.e45!.text, () => this.doUndo('e45')));
+      if (run.lesson) acts.push(btn('Skip the lesson', () => this.leaveLesson(), { id: 'skiplesson' }));
       if (s.bonus) acts.push(btn('Done', () => this.go({ k: 'pass' }), { class: 'gold' }));
     }
     this.el.acts.replaceChildren(...acts);
     const calm = calmLeft(s);
     this.el.bar.replaceChildren(
-      h('span', { class: 'turn', title: `Battle ${run.battle} of ${T.lastBattle}` }, `Turn ${Math.min(s.tn[0], s.tn[1]) + 1}`),
+      h('span', { class: 'turn', title: `Battle ${run.battle} of ${T.lastBattle}` }, run.lesson ? `Lesson ${run.lesson} of ${LESSONS.length}` : `Turn ${Math.min(s.tn[0], s.tn[1]) + 1}`),
       h('span', { class: 'calm' + (calm <= 2 ? ' hot' : ''), title: `After ${SUDDEN_AFTER} quiet turns, both kings lose 1 health every turn until someone checks, captures or moves a pawn.` }, icon('hourglass'), calm ? `Sudden death in ${calm}` : 'Sudden death'),
       this.dangerBtn(),
       this.b.zoom > 1 ? btn(icon('zoom'), () => { this.b.setZoom(1, 0, 0); this.hud(); }, { class: 'round', title: 'Show the whole board' }) : '',
@@ -651,6 +653,7 @@ export class Battle {
         this.hud();
         if (this.s.bonus) this.message(BONUS[this.s.bonus.why] ?? 'You can move again.');
         else if (inCheck(this.s, 0)) this.message('Check! Your king is under attack.');
+        else if (this.run.lesson) this.message(LESSONS[this.run.lesson - 1]!.say);
         this.mark();
         if (isOn(this.run, 'm48') && !this.s.bonus && !this.planned) void this.readMind();
         return;
@@ -932,6 +935,7 @@ export class Battle {
       if (won) for (let i = 0; i < 3; i++) this.b.sparkle(v.sq);
       await this.b.fall(v);
     }
+    if (this.run.lesson) return this.lessonEnd(won);
     const how = { checkmate: won ? 'Checkmate.' : 'Checkmated.', health: won ? 'His king has no health left.' : 'Your king has no health left.', resign: 'You gave up.' }[o.how];
     const go = (): void => {
       shut();
@@ -948,8 +952,32 @@ export class Battle {
     });
     document.getElementById('continue')?.focus();
   }
+  private lessonEnd(won: boolean): void {
+    const n = this.run.lesson;
+    const l = LESSONS[n - 1]!;
+    const last = n === LESSONS.length;
+    const go = (to: number): void => {
+      shut();
+      game.run = lessonRun(to);
+      save();
+      this.close();
+      this.done();
+    };
+    const shut = modal(won ? l.title : 'Try again', [h('p', { class: 'center' }, won ? l.done : 'That happens to every king. This one was only practice.'),
+      h('div', { class: 'btns' }, !won ? btn('Try again', () => go(n), { class: 'gold', id: 'continue' }) : last ? btn('I’m ready', () => { shut(); this.leaveLesson(); }, { class: 'gold', id: 'continue' }) : btn('Next', () => go(n + 1), { class: 'gold', id: 'continue' }))], { class: 'over ' + (won ? 'won' : 'lost'), close: false });
+    document.getElementById('continue')?.focus();
+  }
+  private leaveLesson(): void {
+    settings.taught = true;
+    saveSettings();
+    game.run = null;
+    save();
+    this.close();
+    this.done();
+  }
   /** Used by "Give up" in the menu. */
   resign(): void {
+    if (this.run.lesson) return this.leaveLesson();
     this.s = { ...this.s, over: { win: 1, how: 'resign' } };
     this.keep();
     void this.finish();
