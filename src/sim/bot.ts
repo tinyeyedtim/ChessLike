@@ -1,6 +1,6 @@
 /** A computer player for whole runs. Used for testing and balance, never in the game itself. */
 import { CARD, CARDS, PRICE } from '../data/cards';
-import { aiLevel, partOf } from '../data/tuning';
+import { aiLevel } from '../data/tuning';
 import { choose, type Level } from '../engine/ai';
 import { problems } from '../engine/check';
 import { VAL } from '../engine/moves';
@@ -25,7 +25,7 @@ export class Broken extends Error {}
 
 export function playBattle(s0: State, o: BotOptions, battle: number, r: Rng, leg = 1, diff = 1): State {
   let s = s0;
-  const foe = o.enemy ? o.enemy(battle) : { ...aiLevel(partOf(battle), leg, diff), ms: 1e9 };
+  const foe = o.enemy ? o.enemy(battle) : { ...aiLevel(battle, leg, diff), ms: 1e9 };
   let steps = 0;
   const cap = o.maxTurns ?? 1200;
   while (!s.over) {

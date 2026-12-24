@@ -16,7 +16,7 @@ Last updated: 2026-12-24
 - **10-battle runs:** underbosses at 4 and 7, only they make the army bigger, recruiting and shops swap or replace, a card after every win, 3 legendary cards. 204 tests pass. The test player wins 7% of run 1 on King, 34% on Squire, 4% of run 4, 0 of 33 at run 8 (before the enemy was slowed a little).
 - Double-click starters and test guides for computer and phone.
 
-- **The agreed plan to finish (2026-12-24), all six steps:** the enemy plays real chess and sudden death comes after 5 quiet turns; 153 card pictures, the merchant in 5 stages, your own colors; a playable lesson, offline play with an update notice; tests for every pair of instant cards and for Copycat with every card it can copy; style guide. 354 tests pass.
+- **The agreed plan to finish (2026-12-24), all six steps:** the enemy plays real chess and sudden death comes after 5 quiet turns; 153 card pictures, the merchant in 5 stages, your own colors; a playable lesson, offline play with an update notice; tests for every pair of instant cards and for Copycat with every card it can copy; style guide. 357 tests pass.
 - Checked in Chromium, Firefox and WebKit (Safari's engine) at phone and computer sizes, a tablet and a very wide screen. Reload in the middle of a fight gives the same position back. On a slow connection (1.6 Mbit) the book shows after 3 seconds and the first move after 7.
 
 ## Next
@@ -25,8 +25,8 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 ## Measured difficulty (simple computer player on King, 2026-12-24)
 
-- Run 1: 8.4% won of 296. On Squire 28.7% of 491.
-- Run 2: 8.4% of 178 (just before the smoother climb). Run 4: 5.3% of 114. Run 7: 3.4% of 58. Run 10: 0 of 20.
+- Run 1: 12.3% won of 341. On Squire 23.2% of 289. Skill now climbs every battle and every run.
+- Measured before the last skill change: run 2 8.4% of 178. Run 4: 5.3% of 114. Run 7: 3.4% of 58. Run 10: 0 of 20.
 - A test player that thinks harder won 2 of 11 at run 7. Few games, so these late numbers are rough.
 
 ## Known problems

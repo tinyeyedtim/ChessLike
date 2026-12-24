@@ -115,16 +115,16 @@ export const T = {
   fourUpgrades: 40,
   buffChoices: 3,
 
-  /** How far ahead the enemy thinks, and how often it slips, by part of the route. */
   /** Enemies play one step better every this many runs. */
   runsPerLevel: 6,
-  /** Squire enemies look this much less far ahead, but always at least 1. */
-  squireDepth: 0.7,
+  /** Squire enemies gain this share of a King enemy's extra moves ahead, so they get better too, only slower. */
+  squireDepth: 0.6,
   /** The most a Squire enemy's slip may cost, in pawns. Below 3, so it never misses a free piece. */
   squireSlip: 2.6,
+  /** How far ahead the enemy thinks, and how often it slips. Run 1 goes from the first line to the fifth, a little every battle. */
   ai: [
     { depth: 1, noise: 1.1, blunder: 0.4, ms: 250 },
-    { depth: 1, noise: 1, blunder: 0.35, ms: 450 },
+    { depth: 1.1, noise: 1, blunder: 0.35, ms: 450 },
     { depth: 1.2, noise: 0.8, blunder: 0.3, ms: 600 },
     { depth: 1.35, noise: 0.6, blunder: 0.25, ms: 700 },
     { depth: 1.5, noise: 0.4, blunder: 0.2, ms: 900 },
@@ -153,13 +153,13 @@ export const ARMIES: readonly { id: string; name: string; pieces: PT[]; how: str
   { id: 'rook', name: 'The Watch', pieces: ['k', 'p', 'r', 'n'], how: 'Beat a final boss' },
   { id: 'pawns', name: 'The Levy', pieces: ['k', 'p', 'p', 'p', 'p', 'p', 'p'], how: 'Win two runs in a row' },
 ];
-/** How well the enemy plays: `part` is the fifth of the route, `leg` the run, 1 to 10. Squire enemies slip more. */
-export function aiLevel(part: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number; slip?: number } {
-  // Every run moves a little further along the table, so no run is a sudden jump.
-  const at = Math.min(T.ai.length - 1, part + (leg - 1) / T.runsPerLevel);
+/** How well the enemy plays in a battle (1 to 10) of a run (`leg`, 1 to 10). Better every battle, and better every run. Squire enemies slip more. */
+export function aiLevel(battle: number, leg: number, diff: number): { depth: number; noise: number; blunder: number; ms: number; slip?: number } {
+  // Every battle and every run moves a little further along the table, so nothing is a sudden jump.
+  const at = Math.min(T.ai.length - 1, ((battle - 1) / (T.lastBattle - 1)) * 4 + (leg - 1) / T.runsPerLevel);
   const a = T.ai[Math.floor(at)]!;
   const b = T.ai[Math.ceil(at)]!;
   const mid = (k: 'depth' | 'noise' | 'blunder' | 'ms'): number => a[k] + (b[k] - a[k]) * (at % 1);
   const l = { depth: mid('depth'), noise: mid('noise'), blunder: mid('blunder'), ms: mid('ms') };
-  return diff === 0 ? { ...l, depth: Math.max(1, l.depth - T.squireDepth), noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.3, slip: T.squireSlip } : l;
+  return diff === 0 ? { ...l, depth: 1 + (l.depth - 1) * T.squireDepth, noise: l.noise * 1.5 + 0.2, blunder: l.blunder + 0.3, slip: T.squireSlip } : l;
 }

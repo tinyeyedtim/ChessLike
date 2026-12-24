@@ -1,7 +1,7 @@
 /** The battle screen: taps, previews, animation, the enemy's turns. */
 import { CARD } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
-import { aiLevel, partOf, T } from '../data/tuning';
+import { aiLevel, T } from '../data/tuning';
 import { LESSONS } from '../data/lessons';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
@@ -662,7 +662,7 @@ export class Battle {
       this.hud();
       const t0 = performance.now();
       const slow = setTimeout(() => this.message('The enemy is thinking…'), 900);
-      const lv = aiLevel(partOf(this.run.battle), this.run.leg, this.run.practice ? 1 : this.run.diff);
+      const lv = aiLevel(this.run.battle, this.run.leg, this.run.practice ? 1 : this.run.diff);
       const s = this.s;
       const r = await ask({ s, lv, seed: (s.rng ^ (s.tn[1] * 7919 + s.moved.length)) >>> 0, kind: 'move' });
       clearTimeout(slow);

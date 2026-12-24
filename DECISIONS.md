@@ -178,3 +178,11 @@ Chosen by Claude while building, the owner may change them:
 ## Music (2026-12-24)
 
 - **The owner says the music is free, open source orchestra music and is fine to use.** This settles the earlier note to check the tracks first. It is the owner's statement; the recordings' sources were not looked up.
+
+## Skill climbs every battle and every run (2026-12-24). Replaces the earlier skill steps.
+
+- **Asked for by the owner:** the enemy must get better as battles and runs go on, on Squire too, never at random.
+- Before, skill changed only every second battle, and a Squire enemy never looked further ahead in run 1. Now both levels improve every battle and every run. A test checks all 100 battles on both levels.
+- A new run starts easier than the last battle of the run before, but harder than the same battle of that run.
+- **Measured on skill alone** (equal armies, one fixed opponent, 71 games each), enemy wins. Run 1 battles 1, 5, 10: Squire 1, 8, 15%, King 8, 27, 48%. Battle 10 of runs 4, 7, 10: Squire 18, 25, 38%, King 59, 76, 77%.
+- **Run 1, computer test player:** King 12.3% of 341 runs, Squire 23.2% of 289. Rerun the skill check with `SIM=skill SECS=60 npx vitest run --maxWorkers=3` (adds to `.tools/tmp/skill.jsonl`).
