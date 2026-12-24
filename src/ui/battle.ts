@@ -13,6 +13,7 @@ import { hearts, mySet, pimg, readCard, readPiece } from './bits';
 import { BoardView, bossPalette, flushTweens, INK, PLAIN, underPalette, type Mark, type SetName } from './board';
 import { $, btn, h, hold, modal, say, toast, wait } from './dom';
 import { icon } from './icons';
+import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
 import { game, save, settings } from './store';
 import { foeName, nameOf } from './words';
@@ -59,19 +60,19 @@ export async function dressBattle(run: Run, revealed: boolean): Promise<void> {
   const b = theBoard();
   const unknown = f.kind === 'boss' && !run.bossKnown && !revealed;
   const step = Math.min(0.55, ((run.battle - 1) / 10) * 0.35 + (run.leg - 1) * 0.03);
-  const me: SetName = { set: mySet(), inkToo: true };
+  const me = async (): Promise<SetName> => ({ set: await lookAgainst(f.kind === 'normal' || unknown ? 'dark' : f.who), inkToo: true });
   if (f.kind === 'boss' && !unknown) {
     const boss = BOSSES.find((x) => x.id === f.who)!;
     const c = !f.fog || revealed ? 1 : 0;
     void setScene('boss-' + f.who, { color: c });
-    await b.setup(run.N, INK, bossPalette(boss.colors), c, [me, { set: f.who, inkToo: true }], [c || 0.15, c]);
+    await b.setup(run.N, INK, bossPalette(boss.colors), c, [await me(), { set: f.who, inkToo: true }], [c || 0.15, c]);
   } else if (f.kind === 'underboss') {
     const u = UNDERBOSSES.find((x) => x.id === f.who)!;
     void setScene('under' + (UNDERBOSSES.indexOf(u) % 3), { color: 0, tint: u.color });
-    await b.setup(run.N, INK, underPalette(u.color), 1, [me, { set: f.who, inkToo: false }], [0.45 + step, 1]);
+    await b.setup(run.N, INK, underPalette(u.color), 1, [await me(), { set: f.who, inkToo: false }], [0.45 + step, 1]);
   } else {
     void setScene('desk' + ((run.battle + run.leg) % 3), { color: step });
-    await b.setup(run.N, INK, PLAIN, step, [me, { set: 'dark', inkToo: true }], [Math.min(1, 0.2 + step * 1.4), step]);
+    await b.setup(run.N, INK, PLAIN, step, [await me(), { set: 'dark', inkToo: true }], [Math.min(1, 0.2 + step * 1.4), step]);
   }
 }
 export function battleMusic(run: Run, s: State | null): void {

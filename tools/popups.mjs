@@ -1,0 +1,37 @@
+// Pictures of the pop-ups the test player rarely reaches: swaps, trades and legendary cards. node tools/popups.mjs <name> <w> <h> [touch]
+import { chromium } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+const [name, w, h, touch = ''] = process.argv.slice(2);
+const out = `.tools/shots/${name}`;
+mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'chromium', args: ['--mute-audio'] });
+const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1 })).newPage();
+p.setDefaultTimeout(5000);
+const bad = [];
+p.on('pageerror', (e) => bad.push(e.message));
+let n = 0;
+const shot = async (t) => { await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${t}.jpg`, type: 'jpeg', quality: 75 }); };
+await p.goto('http://localhost:5180/?test');
+await p.click('#book'); await p.click('#new'); await p.click('#begin'); await p.waitForSelector('#go');
+const set = (f) => p.evaluate(f);
+await set(() => { const g = window.__game, r = g.game.run; r.battle = 2; r.money = 60; r.hand = ['l1', 'l2', 'l3']; r.twist[2] = 'cards'; g.route(); });
+await p.click('#go'); await p.waitForSelector('#fight'); await p.waitForTimeout(900); await shot('legendary-hand');
+await p.locator('.setup .strip > .card').first().click(); await shot('legendary-read');
+await p.click('#play'); await p.waitForTimeout(300);
+await p.locator('.setup .strip > .card:not(.off)').first().click(); await p.click('#play'); await shot('legendary-in-play');
+await p.click('#fight'); await p.waitForTimeout(1500); await shot('legendary-battle');
+await p.waitForFunction(() => { const v = window.__game.live(); return v?.s && !v.busy && v.s.turn === 0; });
+await set(() => { const v = window.__game.live(), s = v.s, t = s.ps.find((x) => x.side === 1 && x.t !== 'k'); v.s = { ...s, over: { win: 0, how: 'health' }, dead: t ? [t] : [], ps: s.ps.filter((x) => x !== t) }; v.run.state = v.s; void v.finish(); });
+await p.click('#continue'); await p.waitForTimeout(500);
+if (await p.locator('#letgo').count()) { await p.locator('.page .unit').first().click(); await p.click('#pay'); }
+await p.waitForSelector('#skip'); await shot('recruit');
+await p.locator('.btn', { hasText: 'Recruit $' }).first().click(); await shot('recruit-swap');
+await p.locator('.back .unit').first().click(); await p.waitForSelector('#nocard');
+await set(() => { const g = window.__game; g.game.run.reward.freeCards = ['l1', 'l2', 'l3', 'e1']; g.route(); }); await shot('legendary-offer');
+await p.click('#nocard'); await p.waitForSelector('#leave');
+await p.locator('.ware.unit').first().click(); await shot('shop-swap');
+await p.keyboard.press('Escape');
+await set(() => { const g = window.__game, r = g.game.run; r.active = []; r.hand = ['x6', 'm3', 'e9', 'e27', 'm25', 'm29', 'm31']; g.route(); });
+await p.locator('.ware > .card').first().click(); await shot('shop-full'); await p.locator('.btn', { hasText: 'Trade one in' }).click(); await shot('shop-trade');
+console.log(name, 'pictures', n, 'problems', bad.length, bad.slice(0, 3).join(' | '));
+await b.close();

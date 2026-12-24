@@ -12,6 +12,7 @@ import { buffEl, cardEl, pimg, unitEl } from './bits';
 import { theBoard } from './battle';
 import { $, btn, h, modal, toast } from './dom';
 import { icon } from './icons';
+import { PARTS, prepare, SWATCHES } from './paint';
 import { page } from './runview';
 import { setScene } from './stage';
 import { backupText, game, loadBackup, save, saveSettings, settings, wipe } from './store';
@@ -99,15 +100,40 @@ export function startView(route: Go, back: Go): void {
 }
 
 export function setsView(back: Go): void {
+  const recolor = async (): Promise<void> => {
+    saveSettings();
+    const want = JSON.stringify(settings.look);
+    await prepare();
+    // A later tap may have changed the colors again, or the player may have left.
+    if (want !== JSON.stringify(settings.look) || !document.getElementById('mylook')) return;
+    const top = document.querySelector('.page')?.scrollTop ?? 0;
+    draw();
+    document.querySelector('.page')!.scrollTop = top;
+  };
   const own = ['light', ...BOSSES.map((b) => b.id)];
   const draw = (): void => {
     page('list', h('h1', null, 'Your chess set'), h('p', { class: 'center dim' }, 'Beat a final boss to win his set. Sets only change how your pieces look.'),
       h('div', { class: 'choices wide' }, own.map((id) => {
         const has = id === 'light' || game.meta.sets.includes(id);
         const file = id === 'light' ? 'light' : 'mine-' + id;
-        return h('button', { type: 'button', class: 'choice' + (settings.look.set === file ? ' on' : '') + (has ? '' : ' off'), on: { click: () => { if (!has) return toast('Beat this king at the end of a run.'); settings.look = { set: file }; saveSettings(); sfx('pick'); draw(); } } },
-          h('b', null, id === 'light' ? 'The First Set' : has ? foeName(id) : 'Unknown'), h('span', { class: 'mini' + (has ? '' : ' shade') }, (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => pimg(t, file))));
-      })), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
+        const on = settings.look.set === file;
+        return h('button', { type: 'button', class: 'choice' + (on ? ' on' : '') + (has ? '' : ' off'), on: { click: () => { if (!has) return toast('Beat this king at the end of a run.'); settings.look = { ...settings.look, set: file }; void recolor(); sfx('pick'); } } },
+          h('b', null, id === 'light' ? 'The First Set' : has ? foeName(id) : 'Unknown'), h('span', { class: 'mini' + (has ? '' : ' shade') }, (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => pimg(t, on ? undefined : file))));
+      })),
+      h('h3', null, 'Your colors'), h('p', { class: 'center dim' }, 'They go on any set. If they look too much like the enemy’s, your pieces get a bright outline.'),
+      h('div', { class: 'units center', id: 'mylook' }, (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => pimg(t, undefined, 'bigp'))),
+      PARTS.map((part) => {
+        const now = settings.look[part];
+        const pick = (c?: string): void => {
+          if (c) settings.look[part] = c;
+          else delete settings.look[part];
+          void recolor();
+        };
+        const own = h('input', { type: 'color', 'aria-label': `Any ${part} color`, value: now ?? SWATCHES[part][0], on: { change: () => pick(own.value) } });
+        return h('div', { class: 'paints' }, h('b', null, { cloth: 'Cloth', trim: 'Trim', body: 'Body' }[part]),
+          h('button', { type: 'button', class: 'swatch plain' + (now ? '' : ' on'), title: 'As painted', 'aria-label': `${part}: as painted`, 'aria-pressed': String(!now), on: { click: () => pick() } }, '✕'),
+          SWATCHES[part].map((c, i) => h('button', { type: 'button', class: 'swatch' + (now === c ? ' on' : ''), style: `background:${c}`, 'aria-label': `${part} color ${i + 1}`, 'aria-pressed': String(now === c), on: { click: () => { sfx('pick'); pick(c); } } })), own);
+      }), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
   };
   draw();
 }
@@ -171,6 +197,7 @@ export function settingsView(back: Go): void {
     })), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
 }
 export function applySettings(): void {
+  void prepare();
   document.documentElement.classList.toggle('big', settings.big);
   document.documentElement.classList.toggle('plain', settings.plain);
   document.documentElement.classList.toggle('low', settings.low);

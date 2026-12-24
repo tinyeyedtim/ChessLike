@@ -10,6 +10,7 @@ import { play } from '../engine/play';
 import { endBattle } from '../run/run';
 import { Battle, theBoard } from './battle';
 import { btn, h, modal, toast } from './dom';
+import { prepare } from './paint';
 import { bossPieceView, capturedView, freeCardView, mapView, overView, shopView, start, upgradeView, wonView } from './runview';
 import { applySettings, bookView, howView, menuView, settingsView } from './screens';
 import { Setup } from './setup';
@@ -83,7 +84,7 @@ async function boot(): Promise<void> {
   applySettings();
   setSaveFail(() => toast('This browser won’t let the game save. Download your save in Settings before you leave.'));
   await initStage();
-  await Promise.all([document.fonts.load('700 20px Almendra'), document.fonts.load('20px "IM Fell English"'), document.fonts.load('700 20px Num', '0123')]).catch(() => undefined);
+  await Promise.all([prepare(), document.fonts.load('700 20px Almendra'), document.fonts.load('20px "IM Fell English"'), document.fonts.load('700 20px Num', '0123')]).catch(() => undefined);
   bookView(route);
 }
 boot().catch((e: unknown) => {

@@ -7,9 +7,9 @@ import { activeIds, type Run, type Unit } from '../run/run';
 import { h, hold, modal } from './dom';
 import { icon, UP_ICON } from './icons';
 import { pieceUrl } from './board';
-import { settings } from './store';
+import { myLook } from './paint';
 
-export const mySet = (): string => settings.look.set;
+export const mySet = (): string => myLook();
 export const pimg = (t: string, set = mySet(), cls = ''): HTMLImageElement => h('img', { class: 'pimg ' + cls, src: pieceUrl(set, t, 'color'), alt: PIECE_NAME[t[0] as PT], draggable: 'false' });
 const TYPE_ICON: Record<string, string> = { Pawn: 'pawn', Pieces: 'flag', Money: 'coin', Health: 'heart', Damage: 'sword', Trick: 'star', Board: 'target', Defense: 'shield', King: 'crown', Movement: 'arrows', Capture: 'bolt' };
 export const TIER = { easy: 'Easy', medium: 'Medium', elite: 'Elite', legendary: 'Legendary' } as const;

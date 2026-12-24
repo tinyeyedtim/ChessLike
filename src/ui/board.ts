@@ -2,6 +2,7 @@
 import { Assets, Container, Graphics, Sprite, Text, Texture, type Ticker } from 'pixi.js';
 import { ICON, UP_ICON } from './icons';
 import { app, boardLayer, floodCenter, floodRadius, glow, onFlood, shake } from './stage';
+import { paintedUrl } from './paint';
 import { settings } from './store';
 import type { Piece, PT } from '../engine/types';
 
@@ -300,7 +301,7 @@ async function tex(url: string): Promise<Texture> {
 }
 /** File name stem of a side's chess set. */
 export interface SetName { set: string; inkToo: boolean }
-export const pieceUrl = (set: string, t: string, v: 'ink' | 'color'): string => `./art/pieces/${set}-${t}-${v}.webp`;
+export const pieceUrl = (set: string, t: string, v: 'ink' | 'color'): string => paintedUrl(set, t, v);
 const loadSet = (s: SetName, ts: string[]): Promise<unknown> => Promise.all(ts.flatMap((t) => [tex(pieceUrl(s.set, t, 'color')), ...(s.inkToo ? [tex(pieceUrl(s.set, t, 'ink'))] : [])]));
 
 export interface Shown {
