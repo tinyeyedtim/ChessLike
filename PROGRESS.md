@@ -35,7 +35,6 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 - Never tried on a real phone: speed, heat, sound and touch.
 - Offline play only works on this computer or at an https address, so the phone test over Wi-Fi can't show it.
 - Money and card strength were not measured card by card.
-- The music files marked unconfirmed don't name their performer or license. See CREDITS.md.
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)
 

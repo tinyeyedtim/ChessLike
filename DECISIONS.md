@@ -174,3 +174,7 @@ Chosen by Claude while building, the owner may change them:
 - **The lesson** is three tiny battles: every check hurts, checkmate still wins, fog. Sudden death is explained at the end. It is offered once at the first New game, can be skipped at any time, and stays in the menu.
 - **Offline play:** the game downloads everything (about 90 MB) quietly after it opens. On mobile data it waits for a yes in Settings, where the browser can tell. iPhones can't tell. A new version is offered with a notice and never loads by itself.
 - **Later runs get harder in small steps.** The enemy's skill moves one step along its table every 6 runs, a little each run. Before, it jumped at runs 5 and 9.
+
+## Music (2026-12-24)
+
+- **The owner says the music is free, open source orchestra music and is fine to use.** This settles the earlier note to check the tracks first. It is the owner's statement; the recordings' sources were not looked up.
