@@ -10,7 +10,7 @@ import { play } from '../engine/play';
 import { endBattle } from '../run/run';
 import { Battle, theBoard } from './battle';
 import { btn, h, modal, toast } from './dom';
-import { startOffline } from './offline';
+import { newest, startOffline } from './offline';
 import { prepare } from './paint';
 import { bossPieceView, capturedView, freeCardView, mapView, overView, shopView, start, upgradeView, wonView } from './runview';
 import { applySettings, bookView, howView, menuView, settingsView } from './screens';
@@ -19,6 +19,8 @@ import { initStage } from './stage';
 import { game, save, setSaveFail, settings } from './store';
 
 let live: Battle | Setup | null = null;
+/** Test pages always show the newest files and skip the question about the lesson. */
+const testing = location.search.includes('test');
 /** Shows the page that fits where the run is. Safe to call at any time. */
 function route(): void {
   live?.close();
@@ -82,6 +84,10 @@ function pause(): void {
 }
 
 async function boot(): Promise<void> {
+  if (!testing && import.meta.env.PROD) {
+    if (await newest()) return;
+    startOffline();
+  }
   applySettings();
   setSaveFail(() => toast('This browser won’t let the game save. Download your save in Settings before you leave.'));
   await initStage();
@@ -94,7 +100,5 @@ boot().catch((e: unknown) => {
 declare global {
   interface Window { __game?: { game: typeof game; route: () => void; live: () => Battle | Setup | null; play: typeof play } }
 }
-// Test pages always show the newest files and skip the question about the lesson.
-if (location.search.includes('test')) settings.taught = true;
-else if (import.meta.env.PROD) startOffline();
-if (import.meta.env.DEV || location.search.includes('test')) window.__game = { game, route, live: () => live, play };
+if (testing) settings.taught = true;
+if (import.meta.env.DEV || testing) window.__game = { game, route, live: () => live, play };

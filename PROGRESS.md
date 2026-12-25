@@ -21,6 +21,8 @@ Last updated: 2026-12-24
 
 - **Seeing what the enemy can do (2026-12-24):** tap an enemy piece to see its moves, a "His upgrades" page, and the freeze after holding a finger on a piece is fixed. 366 tests pass.
 
+- **Updates by itself (2026-12-25):** a new version opens the next time the game is opened, with no question, and saves stay as they are.
+
 ## On the web
 
 Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh`, only when the owner asks. Check it with `node tools/live.mjs`.
@@ -43,7 +45,7 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)
 
-`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`, `hold.mjs` (the game still answers after holding a piece), `foe.mjs` (tapping enemy pieces and his page).
+`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `update.mjs` (a new version opens by itself, saves untouched), `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`, `hold.mjs` (the game still answers after holding a piece), `foe.mjs` (tapping enemy pieces and his page).
 
 ## How to continue
 

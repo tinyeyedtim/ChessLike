@@ -172,7 +172,7 @@ Chosen by Claude while building, the owner may change them:
 - **Card pictures:** 153 scenes drawn in code from the game's own pieces and props, one per card. No downloads.
 - **Your colors:** cloth, trim and body can be changed on any chess set. If your colors are too close to the enemy's, your pieces get a gold outline. Against an unknown boss the game compares with the dark set, so the outline gives nothing away.
 - **The lesson** is three tiny battles: every check hurts, checkmate still wins, fog. Sudden death is explained at the end. It is offered once at the first New game, can be skipped at any time, and stays in the menu.
-- **Offline play:** the game downloads everything (about 90 MB) quietly after it opens. On mobile data it waits for a yes in Settings, where the browser can tell. iPhones can't tell. A new version is offered with a notice and never loads by itself.
+- **Offline play:** the game downloads everything (about 90 MB) quietly after it opens. On mobile data it waits for a yes in Settings, where the browser can tell. iPhones can't tell. A new version opens by itself (see 2026-12-25).
 - **Later runs get harder in small steps.** The enemy's skill moves one step along its table every 6 runs, a little each run. Before, it jumped at runs 5 and 9.
 
 ## Music (2026-12-24)
@@ -201,3 +201,12 @@ Chosen by Claude while building, the owner may change them:
 - Everything comes from `known()`, so fog hides as much as ever (`src/engine/look.ts`, `tests/look.test.ts`).
 - A one-time tip explains the gold symbols the first time the player meets one.
 - **Freeze fixed:** if the browser never reported that a finger lifted, every later tap counted as half of a pinch. The first finger down now clears old ones. Also, lifting the finger no longer closes the page that holding opened. Check: `tools/hold.mjs`.
+
+## Updates by itself (2026-12-25)
+
+- **Asked for by the owner:** all their games should update without asking, and never harm a save. The "A new version is ready" notice is gone.
+- When the game is opened it looks for a new version before the book shows. If there is one it switches and loads once more, before anything is read or saved. It never reloads in the middle of play: a version found then opens next time.
+- Without internet, on a slow connection (2.5 seconds to look, 12 to fetch) or after a broken upload, the version already on the device opens.
+- Pictures and music stay stored, so an update is about 2 MB.
+- **No install button:** the owner feels it would scare players. Installing is left to the browser's menu.
+- Check: `node tools/update.mjs chess <folder of the version before> dist`. The same tool checks Grow Empire with `grow`.

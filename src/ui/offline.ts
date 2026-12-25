@@ -1,9 +1,9 @@
 /**
  * Offline play. The browser keeps the game's files, first the ones needed to start, then quietly
- * all pictures and music. When a new version is ready, a small notice offers it. It never reloads by itself.
+ * all pictures and music. A new version opens by itself the next time the game is opened, never in the middle of play.
  */
 import { registerSW } from 'virtual:pwa-register';
-import { btn, h, toast, wait } from './dom';
+import { h, toast, wait } from './dom';
 
 /** 0 to 1, or -1 where offline play isn't possible (an address without https, or a private window). */
 export let stored = -1;
@@ -60,17 +60,44 @@ export async function storeAll(yes = false): Promise<void> {
   if (!left) toast('Ready to play offline.');
 }
 
-function notice(update: () => void): void {
-  if (document.getElementById('update')) return;
-  const box = h('div', { id: 'update', role: 'status' }, h('span', null, 'A new version is ready. Your run is saved.'),
-    btn('Update now', update, { class: 'gold' }), btn('Later', () => box.remove()));
-  document.body.append(box);
+const within = <X>(p: Promise<X>, ms: number): Promise<X | undefined> => Promise.race([p, wait(ms).then(() => undefined)]);
+/**
+ * Opens the newest version, before the book shows and before anything is saved. True if the page is about to load again.
+ * Without internet, or when it takes too long, the game opens as it is and the new version comes next time.
+ */
+export async function newest(): Promise<boolean> {
+  try {
+    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    // Never twice in a row, whatever goes wrong.
+    if (!sw?.controller || Date.now() - Number(sessionStorage.getItem('chesslike.updated') ?? 0) < 60000) return false;
+    const reg = await sw.getRegistration();
+    if (!reg) return false;
+    if (!reg.waiting) await within(reg.update().catch(() => undefined), 2500);
+    const next = reg.installing ?? reg.waiting;
+    if (!next) return false;
+    const box = h('main', { class: 'page', id: 'newest' }, h('p', null, 'Opening the newest version…'));
+    document.getElementById('ui')!.append(box);
+    const reaches = (...states: string[]): Promise<boolean> => new Promise((ok) => {
+      const look = (): void => { if (states.includes(next.state)) ok(true); else if (next.state === 'redundant') ok(false); };
+      next.addEventListener('statechange', look);
+      look();
+    });
+    if (await within(reaches('installed', 'activating', 'activated'), 12000)) {
+      next.postMessage({ type: 'SKIP_WAITING' });
+      if (await within(reaches('activated'), 4000)) {
+        sessionStorage.setItem('chesslike.updated', String(Date.now()));
+        location.reload();
+        return true;
+      }
+    }
+    box.remove();
+  } catch { /* The game opens as it is. */ }
+  return false;
 }
 export function startOffline(): void {
   if (!('serviceWorker' in navigator) || !('caches' in window) || !window.isSecureContext) return;
   stored = 0;
-  const update = registerSW({
-    onNeedRefresh: () => notice(() => void update(true)),
+  registerSW({
     onRegisteredSW: (_url, reg) => {
       setTimeout(() => void storeAll().catch(() => undefined), 6000);
       // A tab can stay open for days, so it looks again now and then.
