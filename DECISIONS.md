@@ -210,3 +210,10 @@ Chosen by Claude while building, the owner may change them:
 - Pictures and music stay stored, so an update is about 2 MB.
 - **No install button:** the owner feels it would scare players. Installing is left to the browser's menu.
 - Check: `node tools/update.mjs chess <folder of the version before> dist`. The same tool checks Grow Empire with `grow`.
+
+## Your upgrades (2026-12-26)
+
+- **Asked for by the owner:** a "Your upgrades" button like "His upgrades", so players can check their own army.
+- It sits right under "His upgrades", in setup and in the fight. On small upright phones the two are side by side, so the board stays big.
+- The page shows upgraded or changed pieces (frozen, on fire, named and so on), pieces lent by a card, cards in play with the battles left, and buffs in full. "Show me" selects the piece on the board.
+- Code: `myPage` in `src/ui/foe.ts`, `sortArmy` and `pieceNotes` in `src/ui/words.ts`. Checks: `tests/army.test.ts`, `tools/foe.mjs`.

@@ -17,6 +17,11 @@ await Promise.all([['phone', 390, 844, true], ['small', 360, 640, true], ['side'
     await p.evaluate(() => { const r = window.__game.game.run; r.battle = 3; window.__game.route(); }); await p.click('#go');
     await p.waitForSelector('#foebtn'); await p.waitForTimeout(900); await shot('1-setup'); await p.click('#foebtn'); await shot('2-setup-page');
     if (!/Unknown until the fight/.test(await p.innerText('.foepage'))) no('setup page gives the army away'); await p.click('#foeback');
+    // The player's own page, before the fight.
+    const wide = () => p.evaluate(() => { const s = document.querySelector('.sheet'); return s.scrollWidth > s.clientWidth + 1; });
+    await p.evaluate(() => { const r = window.__game.game.run; r.army.find((u) => u.t === 'r').ups = ['ram', 'sidedoor']; r.active = [{ id: 'e24', left: 2 }]; r.buffs = ['b15']; window.__game.route(); }); await p.waitForSelector('#mybtn'); await p.waitForTimeout(500);
+    await p.click('#mybtn'); await shot('2b-my-setup'); const mine = await p.innerText('.foepage'); for (const t of ['Battering Ram', 'Side Door', 'Quick Learner', '2 battles left', 'No upgrades:']) if (!mine.includes(t)) no('my setup page lacks ' + t); if (await wide()) no('my page too wide');
+    await p.locator('.foerow .btn').first().click(); if (await p.locator('.back').count()) no('my page stays open'); await shot('2c-my-shown');
     await p.click('#fight'); await p.waitForTimeout(300); if (await p.locator('#fight').count()) await p.click('#fight');
     await ready();
     // A knight with Steady Step in the open, and a second upgraded piece.
@@ -27,6 +32,8 @@ await Promise.all([['phone', 390, 844, true], ['small', 360, 640, true], ['side'
     await tap(q.n); await p.click('.msg .btn'); if (!/Steady Step/.test(await p.innerText('.sheet'))) no('Read more'); await p.keyboard.press('Escape');
     await tap(q.my); v = await see(); if (v.peek || v.sel !== q.me) no('own piece after looking ' + JSON.stringify(v));
     await p.click('#foebtn'); await p.waitForTimeout(250); await shot('5-page'); const over = await p.evaluate(() => { const s = document.querySelector('.sheet'); return s.scrollWidth > s.clientWidth + 1; }); if (over) no('page too wide');
+    await p.keyboard.press('Escape'); await p.click('#mybtn'); await p.waitForTimeout(250); await shot('6-my-page'); if (!/Battering Ram/.test(await p.innerText('.foepage'))) no('my page in the fight'); if (/Steady Step|Martyr/.test(await p.innerText('.foepage'))) no('enemy upgrades on my page'); if (await wide()) no('my page too wide in the fight');
+    await p.locator('.foerow .btn').first().click(); v = await see(); if (await p.locator('.back').count() || (!v.sel && !/no legal move|can’t help/.test(v.msg))) no('Show me, mine ' + JSON.stringify(v)); await p.click('#foebtn');
     await p.locator('.foerow .btn').first().click(); v = await see(); if (!v.peek || await p.locator('.back').count()) no('Show me ' + JSON.stringify(v));
     await tap(q.my); const to = await p.evaluate((id) => window.__game.live().legal.find((m) => m.k === 'm' && m.id === id).to, q.me); await tap(to); await p.waitForTimeout(600);
     if (await p.evaluate(() => window.__game.live().s.tn[0]) <= q.turns) no('could not move afterwards');

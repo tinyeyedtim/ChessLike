@@ -14,12 +14,12 @@ import { danger, drive, music, sfx } from './audio';
 import { hearts, mySet, pimg, readCard, readPiece } from './bits';
 import { BoardView, bossPalette, flushTweens, INK, PLAIN, underPalette, type Mark, type SetName } from './board';
 import { $, btn, h, hold, modal, say, toast, wait } from './dom';
-import { foeBtn, foePage, HIS } from './foe';
+import { foePage, HIS, looks, myPage } from './foe';
 import { icon } from './icons';
 import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
 import { game, save, saveSettings, settings } from './store';
-import { foeName, nameOf } from './words';
+import { foeName, nameOf, pieceNotes } from './words';
 
 let board: BoardView | null = null;
 export const theBoard = (): BoardView => (board ??= new BoardView());
@@ -270,7 +270,7 @@ export class Battle {
     const takenIds = s.dead.filter((p) => p.side === 1).map((p) => p.t);
     this.el.foe.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
-      h('div', { class: 'chips' }, foeBtn(() => this.army()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
+      h('div', { class: 'chips' }, looks(() => this.army(), () => this.mineArmy()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
         f.mods.map((m) => chip(m)), f.stacked && h('span', { class: 'chip' }, 'Stacked: pays double'), f.rich && !f.stacked && h('span', { class: 'chip' }, icon('coin'), 'Rich'), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
     this.el.me.replaceChildren(
       h('div', { class: 'who' }, pimg('k', mySet(), 'face'), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
@@ -573,6 +573,16 @@ export class Battle {
       } : undefined,
     });
   }
+  /** The same page about the player's own army. */
+  private mineArmy(): void {
+    document.querySelector('.peektip')?.remove();
+    myPage(this.run, this.s.ps.filter((p) => p.side === 0), this.s.turn === 0 && !this.busy && !this.s.over ? (p) => {
+      this.sel = 0;
+      this.zugMode = false;
+      this.unpeek();
+      this.tap(p.sq);
+    } : undefined);
+  }
   /** Several moves can lead to one square: promotions, or one that spends a card. */
   private pickMove(ms: Move[]): void {
     const promos = ms.filter((m) => m.k === 'm' && m.promo);
@@ -601,14 +611,7 @@ export class Battle {
       if (d) modal(`${d.amt} damage`, [h('p', null, 'A check here hits the enemy king.'), h('ul', null, [...new Set(d.why.map(nameOf).filter(Boolean))].map((w) => h('li', null, w)))]);
       return;
     }
-    const notes: string[] = [];
-    if (p.fr > 0) notes.push(`Can’t move for ${p.fr} more turn${p.fr > 1 ? 's' : ''}.`);
-    if (p.burn) notes.push('On fire: it burns up after its next move.');
-    if (p.u.brave) notes.push(`Brave Pawn: can’t be captured on ${p.side ? 'your' : 'the enemy’s'} first 5 turns.`);
-    if (p.u.named && p.side === 0) notes.push('Your named pawn: worth $8 if it is still here when you win.');
-    if (p.u.arch) notes.push('Can also move like a knight.');
-    if (p.lent && p.side === 0) notes.push('Lent by a card. It leaves after this battle.');
-    readPiece(p.t, p.ups, { tip: p.side ? HIS : '', set: p.side ? (!this.unknown && this.run.foe!.who) || 'dark' : undefined, title: (p.side ? 'Enemy ' : 'Your ') + PIECE_NAME[p.t].toLowerCase(), notes });
+    readPiece(p.t, p.ups, { tip: p.side ? HIS : '', set: p.side ? (!this.unknown && this.run.foe!.who) || 'dark' : undefined, title: (p.side ? 'Enemy ' : 'Your ') + PIECE_NAME[p.t].toLowerCase(), notes: pieceNotes(p) });
   }
 
   // ------------------------------------------------------------ Turns

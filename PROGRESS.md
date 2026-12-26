@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-24
+Last updated: 2026-12-26
 
 ## Done
 
@@ -22,6 +22,8 @@ Last updated: 2026-12-24
 - **Seeing what the enemy can do (2026-12-24):** tap an enemy piece to see its moves, a "His upgrades" page, and the freeze after holding a finger on a piece is fixed. 366 tests pass.
 
 - **Updates by itself (2026-12-25):** a new version opens the next time the game is opened, with no question, and saves stay as they are.
+
+- **"Your upgrades" (2026-12-26):** a button under "His upgrades" with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
 ## On the web
 

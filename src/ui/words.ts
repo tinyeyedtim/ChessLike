@@ -2,6 +2,7 @@
 import { CARD } from '../data/cards';
 import { BOSSES, BUFF, UNDERBOSSES } from '../data/foes';
 import { UP } from '../data/upgrades';
+import type { Piece } from '../engine/types';
 
 const OTHER: Record<string, string> = {
   tide: 'High Tide', winter: 'Deep Freeze', sudden: 'Sudden death', stale: 'Stalemate', clockwork: 'Wound Up', beggar: 'Nothing to Lose', moth: 'Flutter', jump: 'Double jump', frozen: 'No piece can move',
@@ -9,6 +10,24 @@ const OTHER: Record<string, string> = {
 };
 export const nameOf = (id: string): string => CARD[id]?.name ?? UP[id]?.name ?? BUFF[id]?.name ?? OTHER[id] ?? '';
 export const foeName = (id: string): string => BOSSES.find((b) => b.id === id)?.name ?? UNDERBOSSES.find((b) => b.id === id)?.name ?? 'The enemy';
+
+/** What is special about a piece right now, apart from its upgrades. */
+export function pieceNotes(p: Piece): string[] {
+  const out: string[] = [];
+  if (p.fr > 0) out.push(`Can’t move for ${p.fr} more turn${p.fr > 1 ? 's' : ''}.`);
+  if (p.burn) out.push('On fire: it burns up after its next move.');
+  if (p.u.brave) out.push(`Brave Pawn: can’t be captured on ${p.side ? 'your' : 'the enemy’s'} first 5 turns.`);
+  if (p.u.named && p.side === 0) out.push('Your named pawn: worth $8 if it is still here when you win.');
+  if (p.u.arch) out.push('Can also move like a knight.');
+  if (p.lent && p.side === 0) out.push('Lent by a card. It leaves after this battle.');
+  return out;
+}
+/** The player's pieces for "Your upgrades": the special ones, those only lent by a card, and the rest. */
+export function sortArmy(ps: readonly Piece[]): { special: Piece[]; lent: Piece[]; plain: Piece[] } {
+  const special = ps.filter((p) => p.ups.length || pieceNotes({ ...p, lent: false }).length);
+  const rest = ps.filter((p) => !special.includes(p));
+  return { special, lent: rest.filter((p) => p.lent), plain: rest.filter((p) => !p.lent) };
+}
 
 export const MERCHANT: readonly (readonly string[])[] = [
   ['It’s a blanket. Don’t judge the blanket.', 'One candle. Buy quickly.', 'You’re alive. Good. Dead people never pay.', 'Everything here fell off something.', 'I had a chair once.', 'Look with your eyes. Pay with your coins.'],
