@@ -224,3 +224,7 @@ Chosen by Claude while building, the owner may change them:
 - The battle is saved as its first position and its moves (`run.tale`). After a loss the computer plays it again and looks for the move that lowered your chances most. If the fight was already going badly, it names the costliest move instead.
 - It judges each move by what the player could see then, so fog gives nothing away (`src/engine/review.ts`, `tests/review.test.ts`).
 - Not after a win or in the lesson. Leaving the page ends the run as before.
+
+## Fixed: two pieces on one square (2026-12-26)
+
+- Seen once in about 5,000 test runs: a queen with Vanish, taken in passing through a card, came back on the square the pawn was landing on. Nothing can appear on a landing square now (`tests/landing.test.ts`).

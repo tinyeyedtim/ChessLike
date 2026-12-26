@@ -25,7 +25,7 @@ Last updated: 2026-12-26
 
 - **"Your upgrades" (2026-12-26):** a button by your own health with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
-- **Why did I lose (2026-12-26), saved but not on the web yet:** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 374 tests pass.
+- **Why did I lose (2026-12-26), saved but not on the web yet:** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 375 tests pass.
 
 ## On the web
 

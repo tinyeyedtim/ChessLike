@@ -102,8 +102,8 @@ function lostPiece(s: State, p: Piece): void {
   if (officer && has(s, d, 'm30')) setU(s, d, 'sac', 1);
 }
 
-/** An empty square on a side's back rows where a piece can appear without giving check. */
-export function homeSpot(s: State, side: Side, t: PT, rows = 1, nearX = -1): number {
+/** An empty square on a side's back rows where a piece can appear without giving check. Never `not`. */
+export function homeSpot(s: State, side: Side, t: PT, rows = 1, nearX = -1, not = -1): number {
   const N = s.N;
   const foes = kings(s, other(side));
   for (let r = 0; r < rows; r++) {
@@ -112,7 +112,7 @@ export function homeSpot(s: State, side: Side, t: PT, rows = 1, nearX = -1): num
     let bestD = 99;
     for (let x = 0; x < N; x++) {
       const sq = y * N + x;
-      if (s.b[sq] || isWall(s, sq)) continue;
+      if (s.b[sq] || sq === not || isWall(s, sq)) continue;
       const probe: Piece = blank(0, side, t, sq);
       if (foes.some((k) => attacks(s, probe, k.sq))) continue;
       const d = nearX < 0 ? Math.abs(x - (N - 1) / 2) : Math.abs(x - nearX);
@@ -137,8 +137,8 @@ function revive(s: State, p: Piece, sq: number, why: string): void {
   log(s, { e: 'spawn', id: p.id, sq, why });
 }
 
-/** Handles a capture. Returns what happened to the attacker. */
-function capture(s: State, a: Piece, v: Piece, from: number): 'took' | 'bounce' | 'gone' {
+/** Handles a capture. Returns what happened to the attacker. `to` is where the attacker lands, so nothing else may appear there. */
+function capture(s: State, a: Piece, v: Piece, from: number, to: number): 'took' | 'bounce' | 'gone' {
   const A = a.side;
   const D = v.side;
   s.active = true;
@@ -150,7 +150,7 @@ function capture(s: State, a: Piece, v: Piece, from: number): 'took' | 'bounce' 
     return 'bounce';
   }
   if (v.t === 'q' && up(v, 'vanish') && !v.u.vanish) {
-    const spot = homeSpot(s, D, 'q');
+    const spot = homeSpot(s, D, 'q', 1, -1, to);
     if (spot >= 0) {
       markP(v, 'vanish');
       const at = v.sq;
@@ -185,7 +185,7 @@ function capture(s: State, a: Piece, v: Piece, from: number): 'took' | 'bounce' 
   if (k && k.side === A && isBehind(s, k.from, k.dir, sq)) hurt(s, D, 2, ['m49']);
 
   if (wasPawn) {
-    if (has(s, D, 'x28') && spent(s, D, 'x28') < 2 && v.start !== sq && v.start !== a.sq && !s.b[v.start] && !isWall(s, v.start)) {
+    if (has(s, D, 'x28') && spent(s, D, 'x28') < 2 && v.start !== sq && v.start !== to && v.start !== a.sq && !s.b[v.start] && !isWall(s, v.start)) {
       const probe = { ...v, sq: v.start };
       if (!kings(s, A).some((q) => attacks(s, probe, q.sq))) {
         mark(s, D, 'x28');
@@ -195,7 +195,7 @@ function capture(s: State, a: Piece, v: Piece, from: number): 'took' | 'bounce' 
       }
     }
     if (canUse(s, A, 'x19')) {
-      const spot = homeSpot(s, A, 'p', 1, sq % s.N);
+      const spot = homeSpot(s, A, 'p', 1, sq % s.N, to);
       if (spot >= 0) {
         mark(s, A, 'x19');
         const np = blank(s.nid++, A, 'p', spot);
@@ -297,7 +297,7 @@ export function step(s: State, m: Move): void {
   let fate: 'took' | 'bounce' | 'gone' = 'took';
   if (m.cap >= 0) {
     const v = s.b[m.cap]!;
-    fate = capture(s, p, v, m.from);
+    fate = capture(s, p, v, m.from, m.to);
   }
   if (fate === 'bounce') {
     p.n++;
