@@ -27,6 +27,7 @@ Last updated: 2026-12-26
 
 - **Why did I lose (2026-12-26):** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 377 tests pass.
 - **New armies, rewards and upgrades (2026-12-26):** 77 upgrades with rarity and stacking, piece limits, one reward per win, 3 shops, eased first runs. 451 tests pass.
+- **First turn is one move (2026-12-26):** powers that move twice work from turn 2, for both sides. 453 tests pass. `tools/firstturn.mjs` checks the gray button.
 
 ## On the web
 

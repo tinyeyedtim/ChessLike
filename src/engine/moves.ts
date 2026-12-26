@@ -535,8 +535,20 @@ export function bestDead(s: State, side: Side): Piece | undefined {
   return best;
 }
 
+/** Nobody moves twice, or makes the other side skip a turn, on their own first turn. */
+export const firstTurn = (s: State, side: Side): boolean => s.tn[side] === 0;
+
 /** Abilities you switch on before moving. They don't use up the turn. */
 export function genArms(s: State, side: Side): Move[] {
+  const out = firstTurn(s, side) ? [] : doubles(s, side);
+  if (s.bonus || s.moved.length) return out;
+  if (canUse(s, side, 'x29') && !s.zug)
+    for (const p of s.ps) if (p.side !== side && !p.fake) out.push({ k: 'zug', id: p.id });
+  return out;
+}
+
+/** The ones that give two moves in a row, whether or not it is too early for them. */
+export function doubles(s: State, side: Side): Move[] {
   const out: Move[] = [];
   if (s.bonus || s.moved.length) return out;
   const mine = s.ps.filter((p) => p.side === side);
@@ -544,8 +556,6 @@ export function genArms(s: State, side: Side): Move[] {
   if (mine.some((p) => canDoubleJump(s, p))) out.push({ k: 'arm', use: 'jump' });
   if (canUse(s, side, 'x18')) out.push({ k: 'arm', use: 'x18' });
   if (canUse(s, side, 'x47')) out.push({ k: 'arm', use: 'x47' });
-  if (canUse(s, side, 'x29') && !s.zug)
-    for (const p of s.ps) if (p.side !== side && !p.fake) out.push({ k: 'zug', id: p.id });
   return out;
 }
 

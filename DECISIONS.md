@@ -249,7 +249,13 @@ Chosen by Claude while building, the owner may change them:
 - **Changed texts:** Trade Up takes 2 pawns. Horse Trader stops at the limits. Veteran Army teaches 2 pieces, not all, or armies would be full too early. Quick Learner shows 5 offers.
 - Only a pawn that moves forward resets sudden death. Otherwise Step Back could put it off forever.
 
+## First turn: one move (2026-12-26, the owner's idea)
+
+- Nobody moves twice on their own first turn: Double Jump, Trample, Breakthrough, Encore, Chain Capture, All Hands, Marching Orders, Knightmare, Tempo Thief. Freeze the Clock waits too, because skipping the enemy's turn is also two moves in a row.
+- The power is not used up. The button is gray and says "from turn 2". Same for the enemy.
+- This replaces looking for two-move checkmates in the check for fair starts. That check still looks at single moves.
+
 ## Fixed (2026-12-26)
 
-- **Checkmate on turn 1:** the check for fair starts didn't look at turns with two moves (Double Jump and others). It does now (`tests/journey.test.ts`).
+- **Checkmate on turn 1:** the check for fair starts didn't look at turns with two moves (Double Jump and others). First turns are now one move (`tests/journey.test.ts`, `tests/rules.test.ts`).
 - An underboss could offer a piece the pawn rule then refused, if you had just lost one. Who may join is now decided after that (`tests/rewards.test.ts`).

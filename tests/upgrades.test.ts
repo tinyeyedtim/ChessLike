@@ -236,26 +236,34 @@ describe('extra moves', () => {
 });
 
 describe('moving again', () => {
+  const late = (...a: Parameters<typeof at>): State => ({ ...at(...a), tn: [1, 1] });
+  test('not on the first turn, and it is not used up', () => {
+    for (const [fen, from, to, u] of [['7k/8/8/3p4/8/2N5/8/7K', 'c3', 'd5', 'trample'], ['7k/8/8/3p4/8/8/8/3R3K', 'd1', 'd5', 'breakthrough'], ['7k/8/8/3r4/8/8/8/3Q3K', 'd1', 'd5', 'encore']] as const) {
+      const s = go(at(fen, { [from]: u }), `${from}-${to}`);
+      expect([s.turn, s.bonus, s.b[sq(to)]!.u[u] ?? 0], u).toEqual([1, null, 0]);
+      expect(go(late(fen, { [from]: u }), `${from}-${to}`).bonus?.why).toBe(u);
+    }
+  });
   const fen = '7k/8/8/3p4/8/2N5/8/7K';
   test('Trample: after a pawn, or after anything with three copies, and only a jump', () => {
-    const s = go(at(fen, { c3: 'trample' }), 'c3-d5');
+    const s = go(late(fen, { c3: 'trample' }), 'c3-d5');
     expect(s.bonus?.why).toBe('trample');
     expect(legal(s).every((m) => m.k === 'm' && m.id === s.b[sq('d5')]!.id)).toBe(true);
     const officer = fen.replace('p', 'r');
-    expect([1, 2, 3].map((k) => go(at(officer, { c3: `trample*${k}` }), 'c3-d5').bonus?.why)).toEqual([undefined, undefined, 'trample']);
+    expect([1, 2, 3].map((k) => go(late(officer, { c3: `trample*${k}` }), 'c3-d5').bonus?.why)).toEqual([undefined, undefined, 'trample']);
     for (const [k, max] of [[1, 1], [2, 2], [3, 2]] as const)
       for (let n = 0; n < 4; n++) {
-        const z = at(fen, { c3: `trample*${k}` });
+        const z = late(fen, { c3: `trample*${k}` });
         z.b[sq('c3')]!.u = { trample: n };
         expect(!!go(z, 'c3-d5').bonus).toBe(n < max);
       }
   });
   test('Encore: after a piece, not a pawn, and no new check', () => {
-    const s = go(at('7k/8/8/3r4/8/8/8/3Q3K', { d1: 'encore' }), 'd1-d5');
+    const s = go(late('7k/8/8/3r4/8/8/8/3Q3K', { d1: 'encore' }), 'd1-d5');
     expect(s.bonus).toMatchObject({ why: 'encore', noCheck: true });
     expect(can(s, 'd5', 'd8')).toBe(false);
     expect(can(s, 'd5', 'd2')).toBe(true);
-    expect(go(at('7k/8/8/3p4/8/8/8/3Q3K', { d1: 'encore' }), 'd1-d5').bonus).toBe(null);
+    expect(go(late('7k/8/8/3p4/8/8/8/3Q3K', { d1: 'encore' }), 'd1-d5').bonus).toBe(null);
   });
 });
 

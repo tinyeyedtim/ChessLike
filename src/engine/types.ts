@@ -88,6 +88,8 @@ export type Ev =
   | { e: 'skip'; side: Side; why: string }
   | { e: 'sudden' }
   | { e: 'bonus'; side: Side; why: string }
+  /** A second move that would have come, but not on a first turn. */
+  | { e: 'wait'; side: Side; why: string }
   | { e: 'note'; side: Side; why: string }
   | { e: 'over'; win: Side; how: How };
 

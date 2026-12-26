@@ -4,7 +4,7 @@ import { BOSSES, UNDERBOSSES } from '../data/foes';
 import { T, kindOf, partOf, row, upLimit, type BattleKind } from '../data/tuning';
 import { make, type Put } from '../engine/make';
 import { canLearn, UPGRADES, type Upgrade } from '../data/upgrades';
-import { attacks, genArms, has, inCheck, VAL } from '../engine/moves';
+import { attacks, has, inCheck, VAL } from '../engine/moves';
 import { firstLook, legal, play, status } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { Piece, PT, Side, State } from '../engine/types';
@@ -488,20 +488,12 @@ export function openers(s: State): number {
   for (const side of [0, 1] as const) {
     const t: State = { ...s, turn: side };
     let check = false;
-    /** Every way this first turn could end, second moves included. True if one of them is checkmate. */
-    const mates = (from: State, only?: PT): boolean => {
-      for (const m of legal(from)) {
-        if (only && (m.k !== 'm' || from.b[m.from]?.t !== only)) continue;
-        const z = play(from, m);
-        if (z.over?.win === side || (z.bonus && mates(z))) return true;
-        if (inCheck(z, side === 0 ? 1 : 0)) check = true;
-      }
-      return false;
-    };
-    if (mates(t)) return 1000;
-    // Two jumps or two pawn moves in one turn have to be switched on first.
-    for (const a of genArms(t, side))
-      if (a.k === 'arm' && (a.use === 'jump' || a.use === 'm18') && mates(play(t, a), a.use === 'jump' ? 'n' : 'p')) return 1000;
+    // One move each: nobody moves twice on a first turn (see firstTurn).
+    for (const m of legal(t)) {
+      const z = play(t, m);
+      if (z.over?.win === side) return 1000;
+      if (inCheck(z, side === 0 ? 1 : 0)) check = true;
+    }
     if (check) n += T.openingCheck;
   }
   return n;

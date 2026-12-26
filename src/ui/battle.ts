@@ -5,7 +5,7 @@ import { aiLevel, T } from '../data/tuning';
 import { jumpsTwice, reach } from '../engine/look';
 import { LESSONS } from '../data/lessons';
 import { copies, PIECE_NAME, UP, upText } from '../data/upgrades';
-import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
+import { attacks, bestDead, doubles, firstTurn, genArms, inCheck, kings } from '../engine/moves';
 import { calmLeft, known, legal, play, SUDDEN_AFTER, visible } from '../engine/play';
 import { positions, type Review } from '../engine/review';
 import type { Ev, Move, Piece, State } from '../engine/types';
@@ -92,6 +92,7 @@ const ABILITY: Record<string, [string, string, string]> = {
   m18: ['Marching Orders', 'arrows', 'Move two different pawns this turn.'], jump: ['Double jump', 'horse', 'Your next knight move can be followed by a second jump.'],
   x18: ['Tempo Thief', 'hourglass', 'Take two turns in a row.'], x47: ['Freeze the Clock', 'snow', 'The enemy skips a turn after your move.'],
 };
+const LATER = 'Nobody can move twice on their first turn. You can use this from turn 2.';
 const BONUS: Record<string, string> = {
   x2: 'Your pawn can move again.', breakthrough: 'Your rook can move again.', trample: 'Your knight can jump again.', encore: 'Your queen can move again, but not to give a new check.', x38: 'Your new piece can move at once.', jump: 'Jump again with the same knight.', m18: 'Move a second pawn.', x18: 'Take your second turn. It can’t give check.',
 };
@@ -285,6 +286,12 @@ export class Battle {
       for (const use of new Set([...arms.flatMap((a) => (a.k === 'arm' ? [a.use] : [])), ...armed])) {
         const [n, ic, tx] = ABILITY[use]!;
         acts.push(this.act(n, ic, tx, () => this.doArm({ k: 'arm', use }), armed.includes(use)));
+      }
+      if (firstTurn(s, 0)) for (const a of doubles(s, 0)) if (a.k === 'arm') {
+        const [n, ic, tx] = ABILITY[a.use]!;
+        const b = this.act(`${n}: from turn 2`, ic, `${tx} ${LATER}`, () => this.message(LATER));
+        b.classList.add('later');
+        acts.push(b);
       }
       if (arms.some((a) => a.k === 'zug')) acts.push(this.act('Zugzwang', 'target', CARD.x29!.text, () => {
         this.zugMode = !this.zugMode;
@@ -926,6 +933,9 @@ export class Battle {
           break;
         case 'bonus':
           if (e.side === 1) toast(`${nameOf(e.why) || 'He'}: he moves again.`);
+          break;
+        case 'wait':
+          if (e.side === 0) toast(`${nameOf(e.why) || 'A second move'}: not on your first turn. It isn’t used up.`);
           break;
         case 'note':
           if (e.side === 0 || e.why !== 'vanish' || !z.fog[1]) this.tell(e.why, e.side === 0 ? kingSq(0) : -1);

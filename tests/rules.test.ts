@@ -14,6 +14,8 @@ function mv(s: State, a: string, b: string, want: Partial<{ promo: string; use: 
 }
 const can = (s: State, a: string, b: string): boolean => legal(s, true).some((x) => x.k === 'm' && x.from === sq(a) && x.to === sq(b));
 const F = (fen: string, mine: string[] = [], foes: string[] = [], o: Partial<Setup> = {}): State => fromFen(fen, { fx: [fx(...mine), fx(...foes)], ...o });
+/** The same, but both sides have had their first turn. */
+const L = (...a: Parameters<typeof F>): State => ({ ...F(...a), tn: [1, 1] });
 
 describe('health and damage', () => {
   test('a check deals 1', () => {
@@ -184,27 +186,43 @@ describe('special bosses', () => {
 describe('cards', () => {
   const arm = (s: State, use: string): State => play(s, genArms(s, s.turn).find((m) => m.k === 'arm' && m.use === use)!);
   test('Chain Capture lets the pawn go again, once', () => {
-    let s = mv(F('4k3/8/2p5/3p4/4P3/8/8/4K3 w - -', ['x2']), 'e4', 'd5');
+    let s = mv(L('4k3/8/2p5/3p4/4P3/8/8/4K3 w - -', ['x2']), 'e4', 'd5');
     expect(s.turn).toBe(0);
     s = mv(s, 'd5', 'c6');
     expect(s.turn).toBe(1);
   });
   test('Tempo Thief gives a second turn that cannot check', () => {
-    let s = arm(F('4k3/8/8/8/8/8/8/R3K3 w - -', ['x18']), 'x18');
+    let s = arm(L('4k3/8/8/8/8/8/8/R3K3 w - -', ['x18']), 'x18');
     s = mv(s, 'e1', 'e2');
     expect(s.turn).toBe(0);
     expect(can(s, 'a1', 'a8')).toBe(false);
     expect(can(s, 'a1', 'a7')).toBe(true);
   });
   test('Freeze the Clock skips the enemy', () => {
-    const s = mv(arm(F('4k3/8/8/8/8/8/8/R3K3 w - -', ['x47']), 'x47'), 'a1', 'a7');
+    const s = mv(arm(L('4k3/8/8/8/8/8/8/R3K3 w - -', ['x47']), 'x47'), 'a1', 'a7');
     expect(s.turn).toBe(0);
   });
   test('Marching Orders moves two different pawns', () => {
-    let s = mv(arm(F('4k3/8/8/8/8/8/PP6/4K3 w - -', ['m18']), 'm18'), 'a2', 'a3');
+    let s = mv(arm(L('4k3/8/8/8/8/8/PP6/4K3 w - -', ['m18']), 'm18'), 'a2', 'a3');
     expect(legal(s).every((m) => m.k === 'm' && m.from === sq('b2'))).toBe(true);
     s = mv(s, 'b2', 'b4');
     expect(s.turn).toBe(1);
+  });
+  test('nobody moves twice on their first turn, and the power is kept', () => {
+    // Asked for by the owner on 2026-12-26.
+    for (const c of ['m18', 'x9', 'x18', 'x47']) {
+      const fen = '1n2k3/pp6/8/8/8/8/PP6/1N2K3';
+      for (const [side, t] of [[0, 'w'], [1, 'b']] as const) {
+        const s = F(`${fen} ${t} - -`, [c], [c]);
+        expect(genArms(s, side), c).toEqual([]);
+        expect(genArms({ ...s, tn: [1, 1] }, side).length, c).toBe(1);
+      }
+    }
+    let s = mv(F('4k3/7p/2p5/3p4/4P3/8/8/4K3 w - -', ['x2']), 'e4', 'd5');
+    expect([s.turn, s.bonus]).toEqual([1, null]);
+    expect(s.ev!.some((e) => e.e === 'wait' && e.side === 0)).toBe(true);
+    s = mv(mv(s, 'h7', 'h6'), 'd5', 'c6');
+    expect(s.turn).toBe(0);
   });
   test('Hydra puts the pawn back twice', () => {
     const t = make({ put: [{ t: 'k', side: 0, sq: 0 }, { t: 'p', side: 0, sq: sq('d2') }, { t: 'k', side: 1, sq: 63 }, { t: 'r', side: 1, sq: sq('h4') }], fx: [fx('x28'), {}] });

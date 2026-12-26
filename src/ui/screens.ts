@@ -180,6 +180,7 @@ export function howView(): void {
     li('pawn', 'Armies', 'can have 3 queens, 4 rooks, 4 bishops and 6 knights at most, and a big army needs 3 or 4 pawns. The same goes for him.'),
     li('card', 'Cards', 'are played before a battle. You can carry 7 in all, with 5 in play. Sell or trade in the ones you don’t need.'),
     li('skull', 'Captured pieces', 'come back after the battle, but you pay for one of them or lose it.'),
+    li('horse', 'First turn: one move.', 'Upgrades and cards that let you move twice, or make the other side skip a turn, work from turn 2. The same goes for him.'),
     li('hourglass', 'Sudden death:', `after ${SUDDEN_AFTER} quiet turns both kings lose 1 health every turn until someone does damage with a check, captures or moves a pawn.`),
     li('flag', 'The whole game', 'is 10 runs of 10 battles. Underbosses wait at 4 and 7, and a king at 10. Only underbosses make your army bigger, by one piece each.')),
   h('h3', null, 'How pieces move'), h('div', { class: 'units' }, (['p', 'n', 'b', 'r', 'q', 'k'] as PT[]).map((t) => h('div', { class: 'unit flat' }, pimg(t, 'light'), h('span', { class: 'uname' }, PIECE_NAME[t]), h('small', null, { p: 'One step forward, two on its first move. Captures diagonally. Becomes a better piece at the far end.', n: 'An L shape: two squares one way, one to the side. Jumps over others.', b: 'Any distance diagonally.', r: 'Any distance in a straight line.', q: 'Any distance, straight or diagonal.', k: 'One square in any direction. Never into check.' }[t]))))], { class: 'wide' });

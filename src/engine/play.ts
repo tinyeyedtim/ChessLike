@@ -12,6 +12,7 @@
 import {
   ALL8, attackedBy, attackersOf, attacks, bestDead, byId, canDoubleJump, canUse, dist, fwd, gen, genActions,
   FOUR, has, inCheck, isWall, kings, lv, marriageOn, near, other, promoRow, relY, spent, up, VAL,
+  firstTurn,
 } from './moves';
 import { nextRand } from './rng';
 import type { Bonus, Ev, How, Move, Piece, PT, Side, State } from './types';
@@ -539,7 +540,12 @@ function after(s: State, m: Move, lite: boolean): void {
     finish(s, lite);
     return;
   }
-  const b = nextBonus(s, m);
+  let b = nextBonus(s, m);
+  // One move on a side's first turn. The power is not used up.
+  if (b && firstTurn(s, s.turn)) {
+    log(s, { e: 'wait', side: s.turn, why: b.why });
+    b = null;
+  }
   if (b) {
     s.bonus = b;
     if (anyLegal(s)) {
