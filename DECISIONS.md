@@ -233,3 +233,23 @@ Chosen by Claude while building, the owner may change them:
 
 - Royal Guard (`x14`) took all the damage out of every check, and each harmless check still reset the sudden death countdown, so checking could go on forever.
 - **Only a check that does damage resets the countdown now.** The help texts say so. Check: `tests/endless.test.ts`.
+
+## New armies, rewards and upgrades (2026-12-26, agreed with the owner)
+
+- **Start:** king, 3 pawns, rook. The winner's whole army comes along to the next run.
+- **Limits, both sides:** 3 queens, 4 rooks, 4 bishops, 6 knights. At least 2 pawns, 3 from 10 pieces, 4 from 14. A pawn at the minimum can't be swapped, traded, sold or lost for good. Armies that start with 1 pawn keep it. The Beggar King's army is free of the pawn rule. Old saves over a limit keep what they have.
+- **One thing after every win:** 1 card, 2 upgrade, 3 shop, 4 new piece with an upgrade, 5 upgrade, 6 shop, 7 new piece with an upgrade, 8 upgrade, 9 shop, 10 chess set and upgrades. A symbol on the map shows it. Losing a captured piece is a cost, not a reward, and comes first.
+- **Offers:** 3 in total, each for one piece, 5 after a final boss. Other offers cost $2, then $1 more each time. 6 in 10 times one is a copy of something a piece has.
+- **Shops:** one free card (1 of 3) and 2 upgrades: $5 Common, $8 Rare, $12 Royal. New stock never brings more than 2 upgrades per visit.
+- **Stacking:** every copy helps, the third most. 3 copies at most. Royals never stack.
+- **Per piece:** 2 upgrades in runs 1 and 2, 3 in 3 to 5, 4 in 6 and 7, 5 from run 8. A full piece forgets one to learn another.
+- **When an army can be full:** the owner wants it possible between run 9 battle 1 and run 10 battle 2, not guaranteed. Final bosses give 2 upgrades. **On Squire** they give up to 3 more if you are behind. **On King** they don't (owner's idea).
+- **Enemy upgrades** compared with yours, run 1 to 10: Squire 40% to 80%, King 60% to 100%. None before battle 6 (Squire) or 4 (King) of run 1. Money and most fog upgrades are never his.
+- **Runs 1 to 3 are eased** with fewer enemy points (King half as much), the player first against bosses (King 3 in 4), and at most 1 card in normal battles in runs 1 and 2 (King run 1). He thinks as well as before.
+- **Changed texts:** Trade Up takes 2 pawns. Horse Trader stops at the limits. Veteran Army teaches 2 pieces, not all, or armies would be full too early. Quick Learner shows 5 offers.
+- Only a pawn that moves forward resets sudden death. Otherwise Step Back could put it off forever.
+
+## Fixed (2026-12-26)
+
+- **Checkmate on turn 1:** the check for fair starts didn't look at turns with two moves (Double Jump and others). It does now (`tests/journey.test.ts`).
+- An underboss could offer a piece the pawn rule then refused, if you had just lost one. Who may join is now decided after that (`tests/rewards.test.ts`).

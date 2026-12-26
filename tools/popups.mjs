@@ -24,11 +24,12 @@ await p.waitForFunction(() => { const v = window.__game.live(); return v?.s && !
 await set(() => { const v = window.__game.live(), s = v.s, t = s.ps.find((x) => x.side === 1 && x.t !== 'k'); v.s = { ...s, over: { win: 0, how: 'health' }, dead: t ? [t] : [], ps: s.ps.filter((x) => x !== t) }; v.run.state = v.s; void v.finish(); });
 await p.click('#continue'); await p.waitForTimeout(500);
 if (await p.locator('#letgo').count()) { await p.locator('.page .unit').first().click(); await p.click('#pay'); }
-await p.waitForSelector('#skip'); await shot('recruit');
+await p.waitForSelector('#skip'); await shot('recruit'); await set(() => { window.__rw = structuredClone(window.__game.game.run.reward); });
 await p.locator('.btn', { hasText: 'Recruit $' }).first().click(); await shot('recruit-swap');
-await p.locator('.back .unit').first().click(); await p.waitForSelector('#nocard');
-await set(() => { const g = window.__game; g.game.run.reward.freeCards = ['l1', 'l2', 'l3', 'e1']; g.route(); }); await shot('legendary-offer');
-await p.click('#nocard'); await p.waitForSelector('#leave');
+await p.locator('.back .unit').first().click(); await p.waitForSelector('#go');
+await set(() => { const g = window.__game; const r = g.game.run; r.reward = { ...window.__rw, freeCards: ['l1', 'l2', 'l3', 'e1'] }; r.phase = 'card'; g.route(); }); await shot('legendary-offer');
+await p.click('#nocard'); await p.waitForSelector('#go');
+await set(() => { const g = window.__game, r = g.game.run; r.shop = { battle: 3, cards: ['m1', 'e9', 'x6', 'm3', 'e2'].map((id) => ({ id, sold: false })), units: [{ t: 'n', sold: false }, { t: 'p', sold: false }], ups: [], free: ['e1', 'm2', 'e9'], gambleSold: false, refreshes: 0, freePawn: false, said: 0 }; r.phase = 'shop'; g.route(); }); await p.waitForSelector('#leave');
 await p.locator('.ware.unit').first().click(); await shot('shop-swap');
 await p.keyboard.press('Escape');
 await set(() => { const g = window.__game, r = g.game.run; r.active = []; r.hand = ['x6', 'm3', 'e9', 'e27', 'm25', 'm29', 'm31']; g.route(); });

@@ -201,3 +201,17 @@ blockquote{margin:.5rem 0;padding:.7rem 1rem;flex:1;font-style:italic;font-size:
 .myrow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.myrow .foebtn{flex:none}.myrow .tipline{flex:1 1 9rem}
 .foepage h3{margin:.7rem 0 .25rem}.foepage p{margin:.25rem 0}.foecard{padding:.3rem .55rem;border:1.5px solid var(--ink);border-radius:5px;background:#f8efd8}.foecard.medium{background:#bcd8d0}.foecard.elite{background:#f0ca66}
 .foerow{display:flex;gap:.6rem;align-items:center;padding:.35rem 0;border-bottom:1px solid #6e4f2666}.foerow>div{flex:1}.foerow .pimg{height:3.4rem;flex:none}.foerow .btn{flex:none}
+/* Upgrade offers, rarity and copies */
+.offer .who{display:flex;flex-direction:column;align-items:center;width:5.4rem;flex:none}.offer .who .pimg{height:3.2rem}.offer .who .ups{flex-wrap:wrap;justify-content:center;min-height:0}
+.offer .who .seal{width:1.35rem;height:1.35rem;font-size:.75rem}
+.offer .what{display:flex;flex-direction:column;gap:.15rem;min-width:0;flex:1;align-items:start}.offer .what small{line-height:1.2}
+.offname{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}.offname .seal{width:1.8rem!important;height:1.8rem!important;font-size:1rem!important}
+.rar{font-style:normal;font-size:.8rem;font-weight:700;padding:.05rem .45rem;border-radius:4px;border:1.5px solid var(--ink);background:#e9dcb8;color:var(--ink)}.rar.rare{background:#2f5f8a;color:#fff}.rar.royal{background:#6d2a6b;color:#ffe08a}
+.offer.rare{border-color:#2f5f8a;box-shadow:inset 0 0 0 1px #2f5f8a}.offer.royal{border-color:#6d2a6b;box-shadow:inset 0 0 0 2px #c8932c}.offer.sold{opacity:.45;filter:grayscale(1)}
+.seal{position:relative}.seal.rare{background:#8dbbe0}.seal.royal{background:#d79bd4}
+.seal .times{position:absolute;right:-.3rem;bottom:-.3rem;min-width:.95rem;height:.95rem;border-radius:50%;background:var(--ink);color:#ffe9a8;font:700 .7rem/0.95rem var(--f2);text-align:center;font-style:normal}
+.unit .ups{flex-wrap:wrap;justify-content:center}.unit .ups .seal{width:1.35rem;height:1.35rem;font-size:.75rem}
+/* What a win brings, on the map */
+.node{overflow:visible}.gift{position:absolute;right:-.35rem;bottom:-.35rem;width:1.55rem;height:1.55rem;border-radius:50%;display:grid;place-items:center;background:#f8efd8;border:2px solid var(--ink);color:var(--ink)}
+.node .gift .ico{width:1rem;height:1rem}.legend{display:flex;flex-wrap:wrap;gap:.2rem .9rem;justify-content:center}.legend span{display:inline-flex;gap:.35rem;align-items:center}.legend .gift{position:static;width:1.4rem;height:1.4rem}.legend .ico{width:.9rem;height:.9rem}
+@media (max-height:500px){.gift{width:1.15rem;height:1.15rem}.node .gift .ico{width:.75rem;height:.75rem}}

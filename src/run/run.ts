@@ -1,15 +1,16 @@
 /** A whole run: army, money, health, cards, rewards, shop. Plus what is kept for good. */
 import { CARD, CARDS, COMBOS, PRICE, type Card, type Tier } from '../data/cards';
 import { BOSSES, BUFFS, UNDERBOSSES } from '../data/foes';
-import { ARMIES, T, TIERS, kindOf, row, shopAfter, type BattleKind } from '../data/tuning';
+import { ARMIES, giftAt, T, TIERS, kindOf, row, upLimit, type BattleKind } from '../data/tuning';
 import { LESSONS } from '../data/lessons';
-import { MAX_UPS, UPGRADES } from '../data/upgrades';
+import { canLearn, copies, UP, UPGRADES, type Upgrade } from '../data/upgrades';
 import { make, sq } from '../engine/make';
-import { VAL } from '../engine/moves';
+import { FOUR, relY, VAL } from '../engine/moves';
 import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
 import type { Tale } from '../engine/review';
-import { currentMods, meets, planFoe, startBattle, type FoePlan, type Placement } from './battle';
+import { currentMods, meets, pickUpgrade, planFoe, startBattle, type FoePlan, type Placement } from './battle';
+import { most, pawnToSpare, whyNotArmy } from './limits';
 
 export interface Unit {
   id: number;
@@ -29,6 +30,11 @@ export interface ActiveCard {
 }
 export type Phase = 'map' | 'setup' | 'battle' | 'captured' | 'bosspiece' | 'upgrade' | 'card' | 'shop' | 'won' | 'over';
 
+/** One upgrade for one of the player's pieces. */
+export interface Offer {
+  unit: number;
+  up: string;
+}
 export interface Reward {
   battle: number;
   kind: BattleKind;
@@ -46,8 +52,10 @@ export interface Reward {
   pieceUps: string[][];
   /** Captured enemy pieces that can be recruited in place of an upgrade. */
   recruits: { t: PT; ups: string[]; cost: number }[];
-  /** Upgrade choices for each unit, rolled once. */
-  offers: Record<number, string[]>;
+  /** The upgrades to choose from now, how many may still be picked, and how often the player paid to see others. */
+  offers: Offer[];
+  picks: number;
+  swaps: number;
   /** Set when the upgrade must go to this new piece. */
   mustUpgrade?: number;
   freeCards: string[];
@@ -57,6 +65,9 @@ export interface Shop {
   battle: number;
   cards: { id: string; sold: boolean }[];
   units: { t: PT; sold: boolean }[];
+  ups: (Offer & { sold: boolean })[];
+  /** The free cards to choose one from. Empty once taken. */
+  free: string[];
   gambleSold: boolean;
   refreshes: number;
   freePawn: boolean;
@@ -85,7 +96,7 @@ export class Run {
   buffs: string[] = [];
   army: Unit[] = [];
   /** How many pieces the army has room for right now, counting the king. Underbosses add one. */
-  room = 4;
+  room: number = T.armyStart;
   nid = 1;
   hp = 10;
   money = 0;
@@ -124,7 +135,14 @@ export class Run {
   stats: Stats = { moves: 0, checks: 0, damage: 0, taken: 0, captures: 0, beaten: [], best: '', bestDamage: 0, earned: 0 };
 
   static load(o: object): Run {
-    return Object.assign(new Run(), o);
+    const run = Object.assign(new Run(), o);
+    // Saves from before 2026-12-26 had choices for every piece.
+    if (run.reward && !Array.isArray(run.reward.offers)) {
+      Object.assign(run.reward, { offers: [], picks: 1, swaps: 0 });
+      if (run.phase === 'upgrade') rollOffers(run);
+    }
+    if (run.shop) run.shop = { ...run.shop, ups: run.shop.ups ?? [], free: run.shop.free ?? [] };
+    return run;
   }
 }
 
@@ -176,7 +194,7 @@ export function maxHp(run: Run): number {
   let m = T.playerHealth;
   if (hasBuff(run, 'b6')) m += 3;
   if (isOn(run, 'm34')) m += CARD.m34!.n!;
-  if (run.army.find((u) => u.t === 'k')?.ups.includes('stout')) m += 1;
+  m += FOUR[copies(run.army.find((u) => u.t === 'k')?.ups ?? [], 'stout')]!;
   return m;
 }
 /** Cards the player may own in total, in use or not. */
@@ -207,8 +225,8 @@ export interface StartOptions {
   seed: number;
 }
 
-/** Pieces the winner may bring along, counting the king. */
-export const keepLimit = (meta: Meta): number => T.keep[Math.min(T.keep.length, Math.max(1, meta.streak)) - 1]!;
+/** Pieces the winner may bring along, counting the king: everyone. */
+export const keepLimit = (_meta: Meta): number => T.armyMax;
 /** Is there a buff still to choose before the next run? */
 export const buffDue = (meta: Meta): boolean => !!meta.carry && meta.carry.buffs.length < Math.min(meta.streak, BUFFS.length);
 export function buffOffer(meta: Meta, r: Rng): string[] {
@@ -249,10 +267,10 @@ export function newRun(meta: Meta, o: StartOptions): Run {
   run.N = boardFor(run);
   if (hasBuff(run, 'b8')) run.money += 15;
   if (hasBuff(run, 'b14'))
-    run.army = run.army.map((u) => {
-      const free = UPGRADES[u.t].filter((x) => !u.ups.includes(x.id));
-      return free.length && u.ups.length < MAX_UPS ? { ...u, ups: [...u.ups, r.pick(free).id] } : u;
-    });
+    for (const u of r.shuffle(run.army.filter((x) => !isTrained(run, x.id))).slice(0, T.veterans)) {
+      const x = pickUpgrade(r, u.t, u.ups, run.leg);
+      if (x) run.army = run.army.map((y) => (y === u ? { ...u, ups: [...u.ups, x.id] } : y));
+    }
   run.boss = meta.order[run.leg - 1] ?? 'mirror';
   run.bossKnown = r.f() * 100 >= T.unknownBoss;
   if (meta.unders.length < 2) meta.unders = r.shuffle(UNDERBOSSES.map((u) => u.id));
@@ -282,7 +300,10 @@ export function useful(run: Run, card: Card): boolean {
   if (card.id === 'e6') return run.hand.some((h) => h !== 'e6');
   if (card.id === 'x41') return copyTarget(run) !== '';
   if (card.id === 'e39') return run.battle >= 4;
-  if (card.id === 'm10') return meets('minor', types(run), true);
+  if (card.id === 'e5') return pawnToSpare(regulars(run).map((u) => u.t));
+  if (card.id === 'm8') return tradeUp(run).length > 0;
+  if (card.id === 'm9') return !towerWhy(run);
+  if (card.id === 'm10') return horses(run).length > 0;
   if (card.last === 'run' && (isOn(run, card.id) || run.active.some((a) => a.id === card.id))) return false;
   if (card.last === 'run' && run.hand.includes(card.id)) return false;
   // Card supplies pieces only if there is something to supply.
@@ -336,16 +357,37 @@ export interface PlayChoice {
   card?: number;
   to?: PT;
 }
+const swapped = (own: readonly PT[], out: readonly PT[], into: PT): PT[] => {
+  const l = own.slice();
+  for (const t of out) if (l.includes(t)) l.splice(l.indexOf(t), 1);
+  return [...l, into];
+};
+/** What Trade Up can bring now. */
+export function tradeUp(run: Run): PT[] {
+  const own = regulars(run).map((u) => u.t);
+  return own.filter((t) => t === 'p').length < 2 || !pawnToSpare(own, 2) ? [] : (['n', 'b'] as PT[]).filter((t) => !whyNotArmy(own, swapped(own, ['p', 'p'], t)));
+}
+/** Why Tower Trade can't be played now, or ''. */
+function towerWhy(run: Run): string {
+  const own = regulars(run).map((u) => u.t);
+  return !meets('nb', own, true) ? 'You need a knight and a bishop' : whyNotArmy(own, swapped(own, ['n', 'b'], 'r'));
+}
+/** What Horse Trader can turn pieces into now. */
+export function horses(run: Run): PT[] {
+  const n = (t: PT): number => regulars(run).filter((u) => u.t === t).length;
+  return (['n', 'b'] as PT[]).filter((t) => n(t === 'n' ? 'b' : 'n') > 0 && n(t) < most(t));
+}
 /** Why a card can't be played right now, or '' if it can. */
 export function whyNot(run: Run, i: number, where: 'setup' | 'shop'): string {
   const c = CARD[run.hand[i]!];
   if (!c) return 'No such card';
   if (c.kind === 'now') {
     if (c.id === 'e6') return run.hand.length > 1 ? '' : 'You have no other card to sell';
-    if (c.id === 'e5') return run.army.filter((u) => u.t !== 'k').length > 1 && types(run).includes('p') ? '' : 'You need a pawn to spare';
-    if (c.id === 'm8') return meets('ppp', types(run), true) ? '' : 'You need 3 pawns';
-    if (c.id === 'm9') return meets('nb', types(run), true) ? '' : 'You need a knight and a bishop';
-    if (c.id === 'm10') return meets('minor', types(run), true) ? '' : 'You need a knight or a bishop';
+    const own = regulars(run).map((u) => u.t);
+    if (c.id === 'e5') return pawnToSpare(own) ? '' : 'You need a pawn to spare';
+    if (c.id === 'm8') return tradeUp(run).length ? '' : 'You need more pawns, or room for a knight or a bishop';
+    if (c.id === 'm9') return towerWhy(run);
+    if (c.id === 'm10') return horses(run).length ? '' : 'You need a knight or a bishop, and room for more of the other';
     return '';
   }
   if (where === 'shop') return c.type === 'Money' ? slotReason(run, c) : 'Play this one before a battle';
@@ -414,8 +456,9 @@ export function playCard(run: Run, meta: Meta, i: number, ch: PlayChoice = {}): 
       return `You found ${CARD[got]!.name}`;
     }
     case 'm8': {
-      lose(3, 'p');
-      const t = ch.to === 'b' ? 'b' : 'n';
+      const can = tradeUp(run);
+      const t = ch.to && can.includes(ch.to) ? ch.to : can[0]!;
+      lose(2, 'p');
       run.army.push({ id: run.nid++, t, ups: [] });
       return t === 'b' ? 'A bishop joins you' : 'A knight joins you';
     }
@@ -425,13 +468,15 @@ export function playCard(run: Run, meta: Meta, i: number, ch: PlayChoice = {}): 
       run.army.push({ id: run.nid++, t: 'r', ups: [] });
       return 'A rook joins you';
     case 'm10': {
-      const count = (t: PT): number => types(run).filter((x) => x === t).length;
-      const to: PT = ch.to === 'b' || ch.to === 'n' ? ch.to : count('b') ? 'n' : 'b';
+      const can = horses(run);
+      const to: PT = ch.to && can.includes(ch.to) ? ch.to : can[0]!;
+      let free = most(to) - regulars(run).filter((u) => u.t === to).length;
       const from: PT = to === 'n' ? 'b' : 'n';
       const r = new Rng(run.rng);
-      run.army = run.army.map((u) => (u.t === from ? { id: u.id, t: to, ups: r.shuffle(UPGRADES[to].map((x) => x.id)).slice(0, u.ups.length) } : u));
+      const again = (n: number): string[] => r.shuffle(UPGRADES[to].map((x) => x.id)).slice(0, n);
+      run.army = run.army.map((u) => (u.t === from && !u.guest && free-- > 0 ? { id: u.id, t: to, ups: again(u.ups.length) } : u));
       run.rng = r.s;
-      return to === 'n' ? 'Your bishops are now knights' : 'Your knights are now bishops';
+      return free < 0 ? `Your ${to === 'n' ? 'knights' : 'bishops'} are at the limit. The rest stay as they are` : to === 'n' ? 'Your bishops are now knights' : 'Your knights are now bishops';
     }
     case 'm35':
       earn(run, c.n!);
@@ -503,7 +548,7 @@ export function endBattle(run: Run, meta: Meta): void {
   }
   const rw: Reward = {
     battle: run.battle, kind, money: [], heals: [], captured: [], stake: 0, lost: [], saved: [], unlocked: [], pieceChoices: [], pieceUps: [], recruits: [],
-    offers: {}, freeCards: [], how: s.over!.how,
+    offers: [], picks: 1, swaps: 0, freeCards: [], how: s.over!.how,
   };
   const pay = (why: string, n: number): void => {
     if (n > 0) {
@@ -522,6 +567,14 @@ export function endBattle(run: Run, meta: Meta): void {
   const mine = s.ps.filter((p) => p.side === 0);
   if (isOn(run, 'e20')) pay(CARD.e20!.name, Math.min(8, CARD.e20!.n! * mine.filter((p) => p.base === 'p').length));
   if (isOn(run, 'e24') && mine.some((p) => p.u.named)) pay(CARD.e24!.name, CARD.e24!.n!);
+  // Upgrades that earn
+  const own = mine.filter((p) => p.own);
+  const sum = (t: PT, id: string, by: readonly number[], ok: (p: (typeof own)[number]) => boolean = () => true): void =>
+    pay(UP[id]!.name, own.filter((p) => p.t === t && ok(p)).reduce((n, p) => n + by[copies(p.ups, id)]!, 0));
+  pay(UP.pickpocket!.name, s.u[0].coins ?? 0);
+  sum('b', 'tithe', [0, 1, 2, 3]);
+  sum('k', 'royalpurse', [0, 1, 2, 3]);
+  sum('r', 'plunder', [0, 2, 3, 5], (p) => relY(s, 1, p.sq) < s.N / 2);
   if (isOn(run, 'm36')) pay(CARD.m36!.name, CARD.m36!.n! * (s.u[0].m36 ?? 0));
   if (isOn(run, 'm37')) pay(CARD.m37!.name, Math.min(CARD.m37!.n!, Math.floor(run.money / 5)));
   if (run.loan > 0) {
@@ -537,11 +590,11 @@ export function endBattle(run: Run, meta: Meta): void {
     const k = p.base + p.ups.join();
     return !kinds.has(k) && kinds.add(k);
   }).slice(0, 4).map((p) => ({ t: p.base, ups: p.ups.slice(), cost: T.recruit[p.base] + p.ups.length }));
-  if (kind === 'normal' && run.battle >= T.recruitFrom) rw.recruits = won4;
+  if (giftAt(run.battle) === 'up') rw.recruits = won4;
   const dead = s.dead.filter((p) => p.side === 0 && p.own && !s.ps.some((q) => q.own === p.own && q.side === 0));
   const guests = run.army.filter((u) => u.guest).map((u) => u.id);
   run.army = run.army.filter((u) => !u.guest || !dead.some((p) => p.own === u.id));
-  rw.captured = [...new Set(dead.map((p) => p.own))].filter((id) => !guests.includes(id) && run.army.some((u) => u.id === id));
+  rw.captured = [...new Set(dead.map((p) => p.own))].filter((id) => !guests.includes(id) && run.army.some((u) => u.id === id && (u.t !== 'p' || pawnToSpare(regulars(run).map((x) => x.t)))));
   rw.stake = rw.captured.length === 0 ? 0 : 1;
   // 3. Healing
   if (hasBuff(run, 'b7')) healRun(run, 1, "Healer's Touch", rw.heals);
@@ -551,7 +604,7 @@ export function endBattle(run: Run, meta: Meta): void {
   if (kind === 'underboss') {
     healRun(run, T.bossHeal, 'Beating an underboss', rw.heals);
     if (isOn(run, 'm32')) healRun(run, CARD.m32!.n!, CARD.m32!.name, rw.heals);
-    if (run.army.find((u) => u.t === 'k')?.ups.includes('rest')) healRun(run, 1, 'Good Rest', rw.heals);
+    healRun(run, FOUR[copies(run.army.find((u) => u.t === 'k')?.ups ?? [], 'rest')]!, 'Good Rest', rw.heals);
   }
   // 4. Cards wear out
   const usedUp = (id: string): boolean => (s.u[0][id] ?? 0) > 0;
@@ -602,8 +655,8 @@ export function endBattle(run: Run, meta: Meta): void {
   if (rw.how === 'health') unlockArmy(meta, rw, 'bishops');
   run.reward = rw;
   run.state = null;
-  run.phase = rw.stake > 0 ? 'captured' : afterCaptured(run);
-  if (run.phase === 'upgrade') rollOffers(run);
+  if (rw.stake > 0) run.phase = 'captured';
+  else toGift(run, meta);
 }
 function unlockArmy(meta: Meta, rw: Reward | null, id: string): void {
   if (meta.armies.includes(id)) return;
@@ -617,7 +670,7 @@ export const saveCost = (run: Run, unit: number): number => {
   return u?.t === 'p' ? T.savePawn[k] : T.saveOther[k];
 };
 /** Give up or pay for one captured piece. */
-export function settleCaptured(run: Run, unit: number, pay: boolean): boolean {
+export function settleCaptured(run: Run, meta: Meta, unit: number, pay: boolean): boolean {
   const rw = run.reward!;
   if (!rw.captured.includes(unit) || rw.lost.includes(unit) || rw.saved.includes(unit)) return false;
   if (pay) {
@@ -639,96 +692,183 @@ export function settleCaptured(run: Run, unit: number, pay: boolean): boolean {
       }
     }
   }
-  if (rw.lost.length + rw.saved.length >= rw.stake) {
-    run.phase = afterCaptured(run);
-    if (run.phase === 'upgrade') rollOffers(run);
-  }
+  if (rw.lost.length + rw.saved.length >= rw.stake) toGift(run, meta);
   return true;
 }
-const afterCaptured = (run: Run): Phase => (run.reward!.kind === 'underboss' ? 'bosspiece' : 'upgrade');
+/** One thing after every win: a card, an upgrade, a shop or a new piece. */
+function toGift(run: Run, meta: Meta): void {
+  const gift = giftAt(run.battle);
+  if (gift === 'card') {
+    run.reward!.freeCards = rollFree(run, meta, T.freeChoices);
+    run.phase = 'card';
+  } else if (gift === 'shop') {
+    run.shop = openShop(run, meta);
+    run.phase = 'shop';
+  } else if (gift === 'piece') {
+    // Only now is it clear who was lost, so only now is it clear who may join. A pawn is always welcome.
+    const rw = run.reward!;
+    const ok = rw.pieceChoices.map((t, i) => ({ t, ups: rw.pieceUps[i]! })).filter((x) => couldJoin(run, x.t));
+    if (!ok.length) ok.push({ t: (['b', 'n', 'p'] as PT[]).find((t) => couldJoin(run, t)) ?? 'p', ups: [] });
+    rw.pieceChoices = ok.map((x) => x.t);
+    rw.pieceUps = ok.map((x) => x.ups);
+    run.phase = 'bosspiece';
+  }
+  else if (gift === 'boss' && run.leg >= T.runs) advance(run, meta);
+  else {
+    run.reward!.picks = gift === 'boss' ? T.bossPicks + Math.max(0, Math.min(T.catchUp[run.diff]!, T.upGoal[run.leg - 1]! - upCount(run) - T.bossPicks)) : 1;
+    run.reward!.recruits = run.reward!.recruits.filter((x) => couldJoin(run, x.t));
+    run.phase = 'upgrade';
+    rollOffers(run);
+  }
+}
+/** All upgrades in the army, the ones of one-run guests left out. */
+export const upCount = (run: Run): number => run.army.reduce((n, u) => n + (u.guest ? 0 : u.ups.length), 0);
 
-/** Take the piece an underboss leaves behind. Give up `release` if the army is full. */
+/** The pieces that count toward the limits, king included. */
+const regulars = (run: Run): Unit[] => run.army.filter((u) => !u.guest);
+/** Why this piece can't join, or '' if it can. `out` is who makes room for it. */
+export function whyNotJoin(run: Run, t: PT, out?: number): string {
+  const was = regulars(run);
+  if (out === undefined && armyFull(run)) return 'Your army is full.';
+  const now = was.filter((u) => u.id !== out).map((u) => u.t);
+  return whyNotArmy(was.map((u) => u.t), [...now, t]);
+}
+/** Who could make room for this piece. */
+export const canMakeRoom = (run: Run, t: PT): Unit[] => regulars(run).filter((u) => u.t !== 'k' && !whyNotJoin(run, t, u.id));
+/** Is there any way for this piece to join? */
+export const couldJoin = (run: Run, t: PT): boolean => (armyFull(run) ? canMakeRoom(run, t).length > 0 : !whyNotJoin(run, t));
+/** Adds a piece, letting `release` go first if the army is full. */
+function join(run: Run, t: PT, ups: readonly string[], release?: number): number | null {
+  const out = armyFull(run) ? regulars(run).find((u) => u.id === release && u.t !== 'k') : undefined;
+  if (armyFull(run) && !out) return null;
+  if (whyNotJoin(run, t, out?.id)) return null;
+  if (out) run.army = run.army.filter((u) => u !== out);
+  run.army.push({ id: run.nid++, t, ups });
+  return run.nid - 1;
+}
+
+/** Take the piece an underboss leaves behind, and pick an upgrade for it. Give up `release` if the army is full. */
 export function takeBossPiece(run: Run, pick: number | null, release?: number): boolean {
   const rw = run.reward!;
   const t = pick === null ? null : rw.pieceChoices[pick];
   if (t) {
-    if (armyFull(run)) {
-      const out = run.army.find((u) => u.id === release && u.t !== 'k' && !u.guest);
-      if (!out) return false;
-      run.army = run.army.filter((u) => u !== out);
-    }
-    const id = run.nid++;
-    const ups = rw.pieceUps[pick!] ?? [];
-    run.army.push({ id, t, ups });
-    if (ups.length < MAX_UPS) rw.mustUpgrade = id;
+    const id = join(run, t, rw.pieceUps[pick!] ?? [], release);
+    if (id === null) return false;
+    rw.mustUpgrade = id;
   }
+  rw.picks = 1;
   run.phase = 'upgrade';
   rollOffers(run);
   return true;
 }
 
+/** Does this piece have to forget something to learn something new? */
+export const isTrained = (run: Run, unit: number): boolean => (run.army.find((u) => u.id === unit)?.ups.length ?? 0) >= upLimit(run.leg);
+export const offerOk = (run: Run, o: Offer): boolean => {
+  const u = run.army.find((x) => x.id === o.unit);
+  return !!u && canLearn(u.ups, UP[o.up]!);
+};
+/** Picks upgrades, each for one of the player's pieces. Pieces with room come first. */
+function rollUps(run: Run, n: number, leg: number, only?: number): Offer[] {
+  const r = new Rng(run.rng);
+  const out: Offer[] = [];
+  const pool = r.shuffle(run.army.filter((u) => !u.guest && (only === undefined || u.id === only)));
+  const order = [...pool.filter((u) => !isTrained(run, u.id)), ...pool.filter((u) => isTrained(run, u.id))];
+  const add = (u: Unit, ok?: (x: Upgrade) => boolean): boolean => {
+    const x = pickUpgrade(r, u.t, u.ups, leg, (y) => !out.some((o) => o.unit === u.id && o.up === y.id) && (!ok || ok(y)));
+    if (x) out.push({ unit: u.id, up: x.id });
+    return !!x;
+  };
+  if (r.chance(T.copyOffer)) {
+    // Something a piece already has, so copies can be collected.
+    const has = order.find((u) => u.ups.some((id) => canLearn(u.ups, UP[id]!)));
+    if (has) add(has, (x) => has.ups.includes(x.id));
+  }
+  for (let round = 0; round < 6 && out.length < n; round++)
+    for (const u of order) {
+      if (out.length >= n) break;
+      if (round === 0 && out.some((o) => o.unit === u.id)) continue;
+      add(u);
+    }
+  run.rng = r.s;
+  return out;
+}
 function rollOffers(run: Run): void {
   const rw = run.reward!;
-  const r = new Rng(run.rng);
-  const n = hasBuff(run, 'b15') ? 5 : r.f() * 100 < T.fourUpgrades ? 4 : 3;
-  for (const u of run.army) {
-    if (rw.mustUpgrade !== undefined && u.id !== rw.mustUpgrade) continue;
-    if (u.ups.length >= MAX_UPS) continue;
-    const free = UPGRADES[u.t].filter((x) => !u.ups.includes(x.id)).map((x) => x.id);
-    if (free.length) rw.offers[u.id] = r.shuffle(free).slice(0, n);
-  }
-  run.rng = r.s;
+  const boss = giftAt(run.battle) === 'boss';
+  const n = boss ? T.offersBoss : hasBuff(run, 'b15') ? T.offersMore : T.offers;
+  rw.offers = rollUps(run, n, run.leg + (boss ? T.bossAhead : 0), rw.mustUpgrade);
 }
-export function takeUpgrade(run: Run, meta: Meta, unit: number | null, up: string | null): boolean {
-  const rw = run.reward!;
-  if (unit !== null && up) {
-    if (!rw.offers[unit]?.includes(up)) return false;
-    run.army = run.army.map((u) => (u.id === unit ? { ...u, ups: [...u.ups, up] } : u));
-    if (up === 'stout') healRun(run, 1, 'Stout Heart', rw.heals);
+export const otherOffersPrice = (run: Run): number => T.otherOffers + run.reward!.swaps;
+/** Pay to see other upgrades. */
+export function swapOffers(run: Run): boolean {
+  const n = otherOffersPrice(run);
+  if (run.phase !== 'upgrade' || run.money < n) return false;
+  run.money -= n;
+  run.reward!.swaps++;
+  rollOffers(run);
+  return true;
+}
+/** Teaches a piece. A piece that is full forgets the upgrade at place `drop`. */
+function teach(run: Run, o: Offer, drop?: number): boolean {
+  const u = run.army.find((x) => x.id === o.unit);
+  if (!u || !offerOk(run, o)) return false;
+  let ups = u.ups;
+  if (isTrained(run, u.id)) {
+    if (drop === undefined || !(drop >= 0 && drop < ups.length)) return false;
+    ups = ups.filter((_, i) => i !== drop);
   }
-  nextAfterUpgrade(run, meta);
+  const was = maxHp(run);
+  run.army = run.army.map((x) => (x === u ? { ...u, ups: [...ups, o.up] } : x));
+  if (o.up === 'stout') healRun(run, Math.max(0, Math.min(2, maxHp(run) - was)), 'Stout Heart', run.reward?.heals);
+  run.hp = Math.min(run.hp, maxHp(run));
+  return true;
+}
+/** Takes one of the offers, or none of them. */
+export function takeUpgrade(run: Run, meta: Meta, i: number | null, drop?: number): boolean {
+  const rw = run.reward!;
+  if (i !== null) {
+    const o = rw.offers[i];
+    if (!o || !teach(run, o, drop)) return false;
+  }
+  if (--rw.picks > 0) rollOffers(run);
+  else advance(run, meta);
   return true;
 }
 /** Pay for a captured enemy piece in place of an upgrade. It keeps its own. */
 export function takeRecruit(run: Run, meta: Meta, i: number, release?: number): boolean {
   const x = run.reward!.recruits[i];
-  if (!x || run.money < x.cost) return false;
-  if (armyFull(run)) {
-    const out = run.army.find((u) => u.id === release && u.t !== 'k' && !u.guest);
-    if (!out) return false;
-    run.army = run.army.filter((u) => u !== out);
-  }
+  if (!x || run.money < x.cost || join(run, x.t, x.ups, release) === null) return false;
   run.money -= x.cost;
-  run.army.push({ id: run.nid++, t: x.t, ups: x.ups });
-  nextAfterUpgrade(run, meta);
+  advance(run, meta);
   return true;
 }
-function nextAfterUpgrade(run: Run, meta: Meta): void {
-  {
-    const got: string[] = [];
-    const odds = row(T.freeTiers, run.battle);
-    for (let i = 0; i < T.freeChoices; i++) {
-      const id = rollCard(run, meta, rollTier(run, odds), got);
-      if (id) got.push(id);
-    }
-    const r = new Rng(run.rng);
-    if (got.length && r.f() * 100 < T.legendary) {
-      const rare = CARDS.filter((c) => c.tier === 'legendary' && useful(run, c) && !run.hand.includes(c.id) && !run.seen.includes(c.id));
-      if (rare.length) got[r.int(got.length)] = r.pick(rare).id;
-    }
-    run.rng = r.s;
-    noteSeen(run, meta, got);
-    run.reward!.freeCards = got;
-    run.phase = 'card';
+function rollFree(run: Run, meta: Meta, n: number): string[] {
+  const got: string[] = [];
+  const odds = row(T.freeTiers, run.battle);
+  for (let i = 0; i < n; i++) {
+    const id = rollCard(run, meta, rollTier(run, odds), got);
+    if (id) got.push(id);
   }
+  const r = new Rng(run.rng);
+  if (got.length && r.f() * 100 < T.legendary) {
+    const rare = CARDS.filter((c) => c.tier === 'legendary' && useful(run, c) && !run.hand.includes(c.id) && !run.seen.includes(c.id));
+    if (rare.length) got[r.int(got.length)] = r.pick(rare).id;
+  }
+  run.rng = r.s;
+  noteSeen(run, meta, got);
+  return got;
 }
 export function takeFreeCard(run: Run, meta: Meta, id: string | null): boolean {
   if (id && !run.reward!.freeCards.includes(id)) return false;
   if (id && !gainCard(run, id)) return false;
-  if (shopAfter(run.battle)) {
-    run.shop = openShop(run, meta);
-    run.phase = 'shop';
-  } else advance(run, meta);
+  advance(run, meta);
+  return true;
+}
+/** The free card that comes with every shop. */
+export function takeShopCard(run: Run, id: string): boolean {
+  if (!run.shop!.free.includes(id) || !gainCard(run, id)) return false;
+  run.shop!.free = [];
   return true;
 }
 export function advance(run: Run, meta: Meta): void {
@@ -748,8 +888,9 @@ export function advance(run: Run, meta: Meta): void {
 
 function openShop(run: Run, meta: Meta): Shop {
   const shop: Shop = {
-    battle: run.battle, cards: [], units: [], gambleSold: false, refreshes: 0, freePawn: hasBuff(run, 'b13'), said: 0,
+    battle: run.battle, cards: [], units: [], ups: [], free: [], gambleSold: false, refreshes: 0, freePawn: hasBuff(run, 'b13'), said: 0,
   };
+  shop.free = rollFree(run, meta, T.freeInShop);
   stock(run, meta, shop, true);
   return shop;
 }
@@ -786,13 +927,18 @@ function stock(run: Run, meta: Meta, shop: Shop, opening: boolean): void {
   noteSeen(run, meta, got);
   shop.cards = got.map((id) => ({ id, sold: false }));
   const r = new Rng(run.rng);
-  const po = row(T.shopPieces, shop.battle).slice(1);
-  shop.units = Array.from({ length: T.pieceSlots }, () => ({ t: (['p', 'n', 'b', 'r', 'q'] as PT[])[r.weigh(po)]!, sold: false }));
+  const kinds: PT[] = ['p', 'n', 'b', 'r', 'q'];
+  const po = row(T.shopPieces, shop.battle).slice(1).map((w, i) => (couldJoin(run, kinds[i]!) ? w : 0));
+  shop.units = po.some((w) => w > 0) ? Array.from({ length: T.pieceSlots }, () => ({ t: kinds[r.weigh(po)]!, sold: false })) : [];
   run.rng = r.s;
+  // Refreshing never brings more than the two upgrades a visit is meant to have.
+  const sold = shop.ups.filter((u) => u.sold);
+  shop.ups = [...sold, ...rollUps(run, T.upSlots - sold.length, run.leg).map((o) => ({ ...o, sold: false }))];
 }
 const adjust = (run: Run, n: number): number => n - (hasBuff(run, 'b10') ? 1 : 0);
 const coupon = (run: Run, n: number): number => Math.max(0, n - (run.token.e21 ? CARD.e21!.n! : 0));
 export const cardPrice = (run: Run, id: string): number => coupon(run, Math.max(1, adjust(run, PRICE[CARD[id]!.tier])));
+export const upPrice = (run: Run, id: string): number => coupon(run, Math.max(1, adjust(run, T.upPrice[UP[id]!.tier])));
 export function piecePrice(run: Run, t: PT): number {
   let n = adjust(run, T.piecePrice[t]);
   if (isOn(run, 'm38')) n -= CARD.m38!.n!;
@@ -845,16 +991,20 @@ export function tradeCard(run: Run, shopAt: number, from: 'hand' | 'active', i: 
 export function buyPiece(run: Run, i: number, release?: number): boolean {
   const u = run.shop!.units[i];
   if (!u || u.sold || run.money < piecePrice(run, u.t)) return false;
-  if (armyFull(run)) {
-    const out = run.army.find((x) => x.id === release && x.t !== 'k' && !x.guest);
-    if (!out) return false;
-    run.army = run.army.filter((x) => x !== out);
-  }
-  if (!spend(run, piecePrice(run, u.t))) return false;
+  const price = piecePrice(run, u.t);
+  if (join(run, u.t, [], release) === null || !spend(run, price)) return false;
   if (u.t === 'n' && run.token.e47) run.token.e47--;
   if (u.t === 'b' && run.token.e48) run.token.e48--;
   u.sold = true;
-  run.army.push({ id: run.nid++, t: u.t, ups: [] });
+  return true;
+}
+/** Buys one of the shop's upgrades. A piece that is full forgets the upgrade at place `drop`. */
+export function buyUp(run: Run, i: number, drop?: number): boolean {
+  const o = run.shop!.ups[i];
+  if (!o || o.sold || run.money < upPrice(run, o.up)) return false;
+  const price = upPrice(run, o.up);
+  if (!teach(run, o, drop) || !spend(run, price)) return false;
+  o.sold = true;
   return true;
 }
 export function takeFreePawn(run: Run): boolean {

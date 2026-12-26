@@ -1,13 +1,14 @@
 /** Turning a run into a battle: enemy armies, cards that change armies, placing pieces and starting. */
 import { CARD, CARDS } from '../data/cards';
 import { BOSSES, UNDERBOSSES } from '../data/foes';
-import { T, kindOf, partOf, row, type BattleKind } from '../data/tuning';
+import { T, kindOf, partOf, row, upLimit, type BattleKind } from '../data/tuning';
 import { make, type Put } from '../engine/make';
-import { MAX_UPS, UPGRADES } from '../data/upgrades';
-import { attacks, has, inCheck, VAL } from '../engine/moves';
+import { canLearn, UPGRADES, type Upgrade } from '../data/upgrades';
+import { attacks, genArms, has, inCheck, VAL } from '../engine/moves';
 import { firstLook, legal, play, status } from '../engine/play';
 import { Rng } from '../engine/rng';
 import type { Piece, PT, Side, State } from '../engine/types';
+import { fewestPawns, most } from './limits';
 import { activeIds, maxHp, type Run, type Unit } from './run';
 
 export interface FoePlan {
@@ -53,21 +54,24 @@ export function matchArmy(r: Rng, army: readonly Unit[], N: number, battle: numb
   const points = Math.max(1, Math.round(worth(mine) * by));
   const gap = points <= T.gapSwitch ? T.gapSmall : T.gapBig;
   const cap = T.armyMax - 1;
-  const queens = battle > 8 ? 2 : battle > 3 || points >= 12 ? 1 : 0;
+  const queens = Math.min(most('q'), Math.max(battle > 8 ? 2 : battle > 3 || points >= 12 ? 1 : 0, mine.filter((u) => u.t === 'q').length));
+  const pawns = mine.filter((u) => u.t === 'p').length;
   const myMix = mine.map((u) => u.t).sort().join('');
   let best: PT[] = ['p'];
   let bestGap = Infinity;
   for (let i = 0; i < 160; i++) {
     const size = Math.min(cap, Math.max(1, mine.length + r.weigh(sizeOdds) - 1));
-    const list: PT[] = [];
-    let left = points;
-    let q = 0;
-    for (let k = size; k > 0; k--) {
+    // The same rules as the player: enough pawns, and never too many of one piece.
+    const need = Math.min(size, size + 1 >= T.pawnsMatterFrom ? fewestPawns(size + 1) : Math.min(pawns, fewestPawns(size + 1)));
+    const list: PT[] = new Array<PT>(need).fill('p');
+    const n: Record<PT, number> = { p: need, n: 0, b: 0, r: 0, q: 0, k: 0 };
+    let left = points - need;
+    for (let k = size - need; k > 0; k--) {
       // Aim for what is left, so big armies don't need thousands of tries.
       const aim = left / k;
-      const w = (['p', 'n', 'b', 'r', 'q'] as PT[]).map((t) => (t === 'q' && q >= queens ? 0 : 1 / (0.6 + Math.abs(VAL[t] - aim))));
+      const w = (['p', 'n', 'b', 'r', 'q'] as PT[]).map((t) => (n[t] >= (t === 'q' ? queens : most(t)) ? 0 : 1 / (0.6 + Math.abs(VAL[t] - aim))));
       const t = (['p', 'n', 'b', 'r', 'q'] as PT[])[r.weigh(w)]!;
-      if (t === 'q') q++;
+      n[t]++;
       list.push(t);
       left -= VAL[t];
     }
@@ -118,11 +122,13 @@ export function planFoe(run: Run): FoePlan {
   const part = partOf(battle);
   const up = Math.floor((run.leg - 1) / T.runsPerHealth);
   const stacked = kind === 'normal' && battle > 3 && r.chance(T.stacked);
-  let units = matchArmy(r, run.army, run.N, battle, T.sizeOdds, stacked ? T.stackedBy : 1);
+  // The first runs are a little easier: fewer points against you, not a weaker mind.
+  const cut = 1 - (T.ease[kind][run.leg - 1] ?? 1);
+  let units = matchArmy(r, run.army, run.N, battle, T.sizeOdds, stacked ? T.stackedBy : 1 - (run.diff === 0 ? cut : cut / 2));
   const plan: FoePlan = {
     battle, kind, who: '', units, mods: [], queue: [], roll: r.weigh(T.modOdds) - 1, cap: 0, trait: [], fog: false, reserve: 0,
     hp: (kind === 'boss' ? T.bossHealth : kind === 'underboss' ? T.underbossHealth[part]! : T.normalHealth[part]!) + up,
-    first: r.chance(0.5) ? 0 : 1, seed: 0, ups: [], walls: 0, rich: stacked, stacked,
+    first: r.chance(kind !== 'normal' && run.leg <= T.ease[kind].length ? T.easeFirst[run.diff]! : 0.5) ? 0 : 1, seed: 0, ups: [], walls: 0, rich: stacked, stacked,
   };
 
   if (kind === 'boss') {
@@ -169,6 +175,7 @@ export function planFoe(run: Run): FoePlan {
     const [, lo, hi] = row(T.foeCards, battle);
     plan.cap = lo + r.int(hi - lo + 1);
     if (plan.cap) plan.cap += Math.floor((run.leg - 1) / T.runsPerCard) - (run.diff === 0 && plan.cap > 1 ? 1 : 0);
+    if (run.leg <= T.lightCards[run.diff]!) plan.cap = Math.min(1, plan.cap);
     // Never more than one above what the player has.
     plan.roll = 1;
     const odds = row(T.foeTiers, battle);
@@ -193,13 +200,17 @@ export function planFoe(run: Run): FoePlan {
   }
   // About as many upgrades as the player's pieces have.
   const mine = run.army.reduce((n, u) => n + (u.t === 'k' || u.guest ? 0 : u.ups.length), 0);
-  let give = Math.max(battle >= T.foeUpsFrom ? 1 : 0, Math.round(mine * T.foeUps[run.diff]!) - r.int(2));
+  const [lo, hi] = T.foeUps[run.diff]!;
+  const early = run.leg === 1 && battle < T.foeUpsFrom[run.diff]!;
+  let give = early ? 0 : Math.max(1, Math.round(mine * (lo + ((hi - lo) * (run.leg - 1)) / (T.runs - 1))) - r.int(2));
+  if (mine) give = Math.min(give, mine);
   plan.ups = plan.units.map(() => []);
-  for (let i = 0; give > 0 && i < 200; i++) {
+  for (let i = 0; give > 0 && i < 600; i++) {
     const k = r.int(plan.units.length);
-    const free = UPGRADES[plan.units[k]!].filter((x) => !plan.ups[k]!.includes(x.id));
-    if (plan.ups[k]!.length >= Math.min(MAX_UPS, 1 + Math.floor(battle / 4)) || !free.length) continue;
-    plan.ups[k]!.push(r.pick(free).id);
+    if (plan.ups[k]!.length >= upLimit(run.leg)) continue;
+    const x = pickUpgrade(r, plan.units[k]!, plan.ups[k]!, run.leg, (u) => u.foe);
+    if (!x) continue;
+    plan.ups[k]!.push(x.id);
     give--;
   }
   plan.queue = plan.mods;
@@ -207,6 +218,16 @@ export function planFoe(run: Run): FoePlan {
   plan.seed = r.int(2 ** 31);
   run.rng = r.s;
   return plan;
+}
+
+/** Picks an upgrade this piece could learn, by the rarity odds of a run. */
+export function pickUpgrade(r: Rng, t: PT, ups: readonly string[], leg: number, ok: (x: Upgrade) => boolean = () => true): Upgrade | undefined {
+  const pool = UPGRADES[t].filter((x) => canLearn(ups, x) && ok(x));
+  if (!pool.length) return undefined;
+  const [, common, rare, royal] = row(T.rarity, leg);
+  const odds = { common, rare, royal };
+  const many = (k: Upgrade['tier']): number => pool.filter((x) => x.tier === k).length;
+  return pool[r.weigh(pool.map((x) => (odds[x.tier] / many(x.tier)) * (x.fog ? 0.5 : 1)))];
 }
 
 /** The modifiers this enemy has right now, given the cards the player has active. */
@@ -217,7 +238,9 @@ export function currentMods(run: Run, plan: FoePlan): string[] {
 /** Bishops become knights, and knights beyond the limit become bishops. The points stay the same. */
 export function riders(units: readonly PT[]): PT[] {
   let n = 0;
-  return fitNeed('n', units.map((t) => (t === 'b' || t === 'n' ? (n++ < T.maxRiders ? 'n' : 'b') : t)));
+  const both = units.filter((t) => t === 'b' || t === 'n').length;
+  const cap = Math.min(most('n'), Math.max(T.maxRiders, both - most('b')));
+  return fitNeed('n', units.map((t) => (t === 'b' || t === 'n' ? (n++ < cap ? 'n' : 'b') : t)));
 }
 function fitNeed(need: string | undefined, units: PT[]): PT[] {
   if (!need || meets(need, units, true)) return units;
@@ -230,6 +253,8 @@ function fitNeed(need: string | undefined, units: PT[]): PT[] {
       let at = -1;
       let gap = 99;
       out.forEach((u, i) => {
+        // A big army keeps its pawns.
+        if (u === 'p' && out.length + 1 >= T.pawnsMatterFrom && out.filter((o) => o === 'p').length <= fewestPawns(out.length + 1)) return;
         if (wants.includes(u) && out.filter((o) => o === u).length <= wants.filter((w) => w === u).length) return;
         const g = Math.abs(VAL[u] - VAL[t]);
         if (g < gap) {
@@ -463,11 +488,20 @@ export function openers(s: State): number {
   for (const side of [0, 1] as const) {
     const t: State = { ...s, turn: side };
     let check = false;
-    for (const m of legal(t)) {
-      const z = play(t, m);
-      if (z.over?.win === side) return 1000;
-      if (inCheck(z, side === 0 ? 1 : 0)) check = true;
-    }
+    /** Every way this first turn could end, second moves included. True if one of them is checkmate. */
+    const mates = (from: State, only?: PT): boolean => {
+      for (const m of legal(from)) {
+        if (only && (m.k !== 'm' || from.b[m.from]?.t !== only)) continue;
+        const z = play(from, m);
+        if (z.over?.win === side || (z.bonus && mates(z))) return true;
+        if (inCheck(z, side === 0 ? 1 : 0)) check = true;
+      }
+      return false;
+    };
+    if (mates(t)) return 1000;
+    // Two jumps or two pawn moves in one turn have to be switched on first.
+    for (const a of genArms(t, side))
+      if (a.k === 'arm' && (a.use === 'jump' || a.use === 'm18') && mates(play(t, a), a.use === 'jump' ? 'n' : 'p')) return 1000;
     if (check) n += T.openingCheck;
   }
   return n;

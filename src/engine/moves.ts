@@ -23,6 +23,17 @@ export const spent = (s: State, side: Side, k: string): number => s.u[side][k] ?
 export const canUse = (s: State, side: Side, k: string, times = 1): boolean =>
   has(s, side, k) && spent(s, side, k) < times;
 export const up = (p: Piece, k: string): boolean => p.ups.includes(k);
+/** How many copies of an upgrade this piece has, 0 to 3. */
+export const lv = (p: Piece, k: string): number => {
+  let n = 0;
+  for (const x of p.ups) if (x === k) n++;
+  return n;
+};
+/** Times per battle for 0, 1, 2 and 3 copies. */
+export const FOUR = [0, 1, 2, 4] as const;
+const left = (p: Piece, k: string, max: number): boolean => max > 0 && (p.u[k] ?? 0) < max;
+/** Is this piece next to one of its own side's pieces of this type that has this upgrade? */
+export const beside = (s: State, p: Piece, t: PT, k: string): boolean => s.ps.some((o) => o.t === t && o.side === p.side && o !== p && up(o, k) && near(s, o.sq, p.sq));
 export const fwd = (side: Side): number => (side === 0 ? 1 : -1);
 /** Row counted from that side's own back rank. */
 export const relY = (s: State, side: Side, sq: number): number => {
@@ -55,7 +66,10 @@ export function dist(s: State, a: number, b: number): number {
 
 /** How many of its own pieces this slider may pass: [any piece, pawns only]. */
 function passes(s: State, p: Piece): number {
-  if (p.t === 'r' && has(s, p.side, 'x10')) return 2;
+  if (p.t === 'r') {
+    if (has(s, p.side, 'x10')) return 2;
+    if (up(p, 'rolling')) return 1;
+  }
   if (p.t === 'b') {
     if (has(s, p.side, 'x11')) return 2;
     if (up(p, 'slip')) return 1;
@@ -90,7 +104,7 @@ export function attacks(s: State, p: Piece, sq: number): boolean {
   switch (p.t) {
     case 'p':
       if (dy !== fwd(p.side)) return false;
-      return ax === 1 || (ax === 0 && has(s, p.side, 'm19'));
+      return ax === 1 || (ax === 0 && (has(s, p.side, 'm19') || lv(p, 'lunge') >= 3));
     case 'n':
       if (ax + ay === 3 && ax && ay) return true;
       if (ax + ay === 4 && (ax === 1 || ay === 1) && up(p, 'longlegs')) return true;
@@ -105,6 +119,7 @@ export function attacks(s: State, p: Piece, sq: number): boolean {
     case 'b':
       if (ax === ay) return lineClear(s, p, sq, dx / ax, dy / ay);
       if (ay === 0 && ax === 1) return up(p, 'heart') || has(s, p.side, 'x43');
+      if (ax === 0 && ay === 1) return up(p, 'pilgrim');
       return ax + ay === 3 && !!p.u.arch;
     case 'r':
       if (ax === 0 || ay === 0) return lineClear(s, p, sq, Math.sign(dx), Math.sign(dy));
@@ -150,7 +165,10 @@ export function canCapture(s: State, a: Piece, t: Piece): boolean {
     if (t.n === 0 && has(s, d, 'b4')) return false;
     if (a.t === 'n' && up(t, 'walls')) return false;
   }
+  if (t.t === 'b' && foeTurns < 6 && foeTurns < [0, 3, 4, 6][lv(t, 'sanctuary')]!) return false;
+  if (t.t === 'q' && a.t === 'n' && up(t, 'outreach')) return false;
   if (t.t === 'n') {
+    if (a.t === 'p' && up(t, 'thickhide')) return false;
     if (a.t === 'p' && has(s, d, 'e31')) {
       const x = t.sq % N;
       const y = (t.sq / N) | 0;
@@ -159,6 +177,11 @@ export function canCapture(s: State, a: Piece, t: Piece): boolean {
     if (a.t === 'b' && has(s, d, 'm12') && pawnGuards(s, t)) return false;
   }
   if (t.t === 'p') {
+    if (a.t === 'n' || a.t === 'b') {
+      if (up(t, 'loyal') && s.ps.some((k) => k.side === d && k.t === 'k' && near(s, k.sq, t.sq))) return false;
+    }
+    if (a.t === 'q' && up(t, 'shoulder') && s.ps.some((o) => o.side === d && o.t === 'p' && o !== t && near(s, o.sq, t.sq))) return false;
+    if ((a.t === 'p' || a.t === 'n' || a.t === 'b') && beside(s, t, 'q', 'wing')) return false;
     if (a.t === 'p' && has(s, d, 'x27')) return false;
     if (a.t === 'n' && has(s, d, 'm16') && pawnGuards(s, t)) return false;
     if (a.t === 'k' && has(s, d, 'e37')) {
@@ -168,7 +191,7 @@ export function canCapture(s: State, a: Piece, t: Piece): boolean {
       if ((l && l.side === d && l.t === 'p') || (r && r.side === d && r.t === 'p')) return false;
     }
   }
-  if (a.t === 'p' && s.ps.some((g) => g.side === d && g.t === 'b' && up(g, 'guardian') && near(s, g.sq, t.sq)))
+  if (a.t === 'p' && s.ps.some((g) => g.side === d && ((g.t === 'b' && up(g, 'guardian')) || (g.t === 'k' && up(g, 'shelter'))) && near(s, g.sq, t.sq)))
     return false;
   if (t.t === 'q' && marriageOn(s, d) && kings(s, d).some((k) => near(s, k.sq, t.sq))) return false;
   return true;
@@ -238,9 +261,10 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
   const slide = (dirs: readonly (readonly [number, number])[]): void => {
     const pass0 = passes(s, p);
     const lift = p.t === 'r' && has(s, side, 'm50') && !p.u.m50;
+    const frog = p.t === 'b' && left(p, 'leapfrog', FOUR[lv(p, 'leapfrog')]!);
     for (const [dx, dy] of dirs) {
       let pass = pass0;
-      let lifted = false;
+      let lifted: 'm50' | 'leapfrog' | undefined;
       for (let nx = x + dx, ny = y + dy; nx >= 0 && ny >= 0 && nx < N && ny < N; nx += dx, ny += dy) {
         const to = ny * N + nx;
         if (isWall(s, to)) break;
@@ -252,15 +276,62 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
               continue;
             }
             if (lift && o.t === 'p') {
-              lifted = true;
+              lifted = 'm50';
               continue;
             }
             break;
           }
-          if (canCapture(s, p, o) && !blocked(s, side, to)) add(to, lifted ? 'm50' : undefined, 'p');
+          if (canCapture(s, p, o) && !blocked(s, side, to)) add(to, lifted, 'p');
+          if (frog && !lifted && o.t === 'p') {
+            lifted = 'leapfrog';
+            continue;
+          }
           break;
         }
-        if (!blocked(s, side, to)) add(to, lifted ? 'm50' : undefined, 'p');
+        if (!blocked(s, side, to)) add(to, lifted, 'p');
+      }
+    }
+  };
+  /** Ricochet: off the left or right side of the board once, then on. */
+  const bounce = (): void => {
+    const got = new Set<number>();
+    for (const m of out) if (m.k === 'm' && m.id === id) got.add(m.to);
+    for (const [dx, dy] of DIAG) {
+      let d: number = dx;
+      let turned = false;
+      for (let nx = x + d, ny = y + dy; ny >= 0 && ny < N; nx += d, ny += dy) {
+        if (nx < 0 || nx >= N) {
+          if (turned) break;
+          turned = true;
+          d = -d;
+          nx += 2 * d;
+        }
+        const to = ny * N + nx;
+        if (isWall(s, to) || to === from) break;
+        const o = s.b[to];
+        if (turned && !got.has(to) && !blocked(s, side, to) && (!o || canCapture(s, p, o))) {
+          got.add(to);
+          add(to, 'ricochet', 'p');
+        }
+        if (o) break;
+      }
+    }
+  };
+  /** Cannon: over exactly one piece to capture the next one. */
+  const cannon = (): void => {
+    for (const [dx, dy] of ORTHO) {
+      let over = false;
+      for (let nx = x + dx, ny = y + dy; nx >= 0 && ny >= 0 && nx < N && ny < N; nx += dx, ny += dy) {
+        const to = ny * N + nx;
+        if (isWall(s, to)) break;
+        const o = s.b[to];
+        if (!o) continue;
+        if (!over) {
+          over = true;
+          continue;
+        }
+        if (!blocked(s, side, to) && canCapture(s, p, o) && !out.some((m) => m.k === 'm' && m.id === id && m.to === to)) add(to, 'cannon', 'p');
+        break;
       }
     }
   };
@@ -281,7 +352,8 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
             const first = p.n === 0 && ry <= 2;
             const dbl =
               (first && !has(s, other(side), 'e16')) ||
-              (up(p, 'quickfeet') && p.n < 2) ||
+              (up(p, 'quickfeet') && (p.n < 1 + lv(p, 'quickfeet') || lv(p, 'quickfeet') >= 3)) ||
+              beside(s, p, 'k', 'forward') ||
               ((has(s, side, 'm21') || has(s, side, 'b21')) && ry < N / 2) ||
               (has(s, side, 'x37') && isPassed(s, p));
             if (dbl && !blocked(s, side, two)) add(two, undefined, undefined, one);
@@ -289,9 +361,11 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
             if (p.n === 0 && canUse(s, side, 'e35') && okY(3 * f) && free(three) && !blocked(s, side, three))
               add(three, 'e35', 's');
           }
-        } else if (has(s, side, 'm19')) {
+        } else {
           const o = s.b[one];
-          if (o && canCapture(s, p, o) && !blocked(s, side, one)) add(one);
+          const n = lv(p, 'lunge');
+          const always = has(s, side, 'm19') || n >= 3;
+          if (o && (always || left(p, 'lunge', n)) && canCapture(s, p, o) && !blocked(s, side, one)) add(one, always ? undefined : 'lunge', 'p');
         }
         for (const dx of [-1, 1]) {
           const nx = x + dx;
@@ -303,17 +377,20 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
             if (canCapture(s, p, o)) add(to);
             continue;
           }
-          const beside = s.b[from + dx];
-          const passed = beside && beside.side !== side && beside.id === s.last[other(side)];
-          if (passed && (s.ep === to || has(s, side, 'm20')) && canCapture(s, p, beside)) {
+          const by = s.b[from + dx];
+          const passed = by && by.side !== side && by.id === s.last[other(side)];
+          if (passed && (s.ep === to || has(s, side, 'm20')) && canCapture(s, p, by)) {
             add(to, undefined, undefined, undefined, from + dx);
           } else if (canUse(s, side, 'e36')) add(to, 'e36', 's');
         }
       }
-      if (has(s, side, 'e1') && !p.u.e1 && ry > 0) hop(0, -f, 'e1', 'p', true);
+      if (ry > 0) {
+        if (left(p, 'stepback', FOUR[lv(p, 'stepback')]!)) hop(0, -f, 'stepback', 'p', true);
+        else if (has(s, side, 'e1') && !p.u.e1) hop(0, -f, 'e1', 'p', true);
+      }
       let sidewaysKey = '';
       let sidewaysUs: 'p' | 's' = 'p';
-      if (up(p, 'wide') && !p.u.wide) sidewaysKey = 'wide';
+      if (left(p, 'wide', [0, 1, 2, 999][lv(p, 'wide')]!)) sidewaysKey = 'wide';
       else if (has(s, side, 'm17') && !p.u.m17) sidewaysKey = 'm17';
       else if (canUse(s, side, 'e26') && kings(s, side).some((k) => near(s, k.sq, from)) && (inChk ?? inCheck(s, side))) {
         sidewaysKey = 'e26';
@@ -337,21 +414,26 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
         hop(1, 0);
         hop(-1, 0);
       }
-      if (canUse(s, side, 'e33')) {
+      if (up(p, 'pilgrim')) {
+        hop(0, 1);
+        hop(0, -1);
+      } else if (canUse(s, side, 'e33')) {
         hop(0, 1, 'e33', 's');
         hop(0, -1, 'e33', 's');
       }
       if (p.u.arch) for (const [dx, dy] of JUMPS) hop(dx, dy);
+      if (up(p, 'ricochet') && !p.u.ricochet) bounce();
       return;
     case 'r':
       slide(ORTHO);
       if (up(p, 'sidedoor')) for (const [dx, dy] of DIAG) hop(dx, dy);
       else if (canUse(s, side, 'e34')) for (const [dx, dy] of DIAG) hop(dx, dy, 'e34', 's');
       if (p.u.arch) for (const [dx, dy] of JUMPS) hop(dx, dy);
+      if (up(p, 'cannon') && !p.u.cannon) cannon();
       return;
     case 'q':
       slide(ALL8);
-      if (up(p, 'dancer') && !p.u.dancer) for (const [dx, dy] of JUMPS) hop(dx, dy, 'dancer', 'p');
+      if (left(p, 'dancer', FOUR[lv(p, 'dancer')]!)) for (const [dx, dy] of JUMPS) hop(dx, dy, 'dancer', 'p');
       return;
     case 'k': {
       for (const [dx, dy] of ALL8) hop(dx, dy);
@@ -369,7 +451,7 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
         }
       };
       if (has(s, side, 'x17')) far(undefined, 's', true);
-      else if (up(p, 'lightfeet') && !p.u.lightfeet) far('lightfeet', 'p', false);
+      else if (left(p, 'lightfeet', FOUR[lv(p, 'lightfeet')]!)) far('lightfeet', 'p', false);
       else if (chk && canUse(s, side, 'e27')) far('e27', 's', false);
       if (canUse(s, side, 'm26'))
         for (const [dx, dy] of ALL8) {
@@ -379,7 +461,8 @@ export function gen(s: State, p: Piece, out: Move[], full = false, inChk?: boole
           const o = s.b[my * N + mx];
           if (o && o.side === side) hop(2 * dx, 2 * dy, 'm26', 's');
         }
-      if (canUse(s, side, 'b25')) for (const [dx, dy] of JUMPS) hop(dx, dy, 'b25', 's');
+      if (chk && up(p, 'escape') && !p.u.escape) for (const [dx, dy] of JUMPS) hop(dx, dy, 'escape', 'p');
+      else if (canUse(s, side, 'b25')) for (const [dx, dy] of JUMPS) hop(dx, dy, 'b25', 's');
       castles(s, p, chk, out);
       return;
     }
@@ -426,6 +509,10 @@ export function genActions(s: State, side: Side, out: Move[], full: boolean, chk
     for (const k of kings(s, side))
       for (const p of s.ps)
         if (p.side === side && p.t === 'r' && !p.fr && !k.fr) out.push({ k: 'swap', id: k.id, id2: p.id, use: 'x1' });
+  if (!chk)
+    for (const q of s.ps)
+      if (q.side === side && q.t === 'q' && up(q, 'tradeplaces') && !q.u.tradeplaces && !q.fr)
+        for (const k of kings(s, side)) if (!k.fr) out.push({ k: 'swap', id: k.id, id2: q.id, use: 'tradeplaces' });
   if (full && canUse(s, side, 'e30')) {
     const mine = s.ps.filter((p) => p.side === side && p.t !== 'k' && !p.fr);
     for (let i = 0; i < mine.length; i++)

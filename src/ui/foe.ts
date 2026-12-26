@@ -1,10 +1,10 @@
 /** Two pages: everything the player knows about the enemy, and the same about the player's own army. */
 import { CARD } from '../data/cards';
 import { BOSSES, BUFF } from '../data/foes';
-import { PIECE_NAME, UP } from '../data/upgrades';
+import { PIECE_NAME } from '../data/upgrades';
 import type { Piece, PT } from '../engine/types';
 import type { Run } from '../run/run';
-import { lasts, pimg, upSeal } from './bits';
+import { lasts, pimg, upLines } from './bits';
 import { btn, h, modal } from './dom';
 import { icon } from './icons';
 import { foeName, pieceNotes, sortArmy } from './words';
@@ -28,7 +28,6 @@ export const myBtn = (f: () => void): HTMLElement => h('button', { type: 'button
 
 const tally = (ps: readonly Piece[]): string => (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => [t, ps.filter((p) => p.t === t).length] as const).filter(([, n]) => n)
   .map(([t, n]) => (n > 1 ? `${n} ${PIECE_NAME[t].toLowerCase()}s` : PIECE_NAME[t].toLowerCase())).join(', ');
-const upLines = (p: Piece): HTMLElement[] => p.ups.map((u) => h('p', { class: 'upline' }, upSeal(u), h('span', null, h('b', null, UP[u]!.name), ': ' + UP[u]!.text)));
 
 export function foePage(o: FoeInfo): void {
   const boss = BOSSES.find((b) => b.id === o.who);
@@ -37,7 +36,7 @@ export function foePage(o: FoeInfo): void {
   const plain = (o.pieces ?? []).filter((p) => !special.includes(p));
   const row = (p: Piece): HTMLElement => h('div', { class: 'foerow' }, pimg(p.t, set),
     h('div', null, h('b', null, PIECE_NAME[p.t]),
-      upLines(p),
+      upLines(p.ups),
       p.u.arch ? h('p', { class: 'note' }, 'Can also move like a knight.') : '', p.u.brave ? h('p', { class: 'note' }, 'Can’t be captured on your first 5 turns.') : ''),
     o.show && btn('Show me', () => { shut(); o.show!(p); }, { class: 'tiny' }));
   const shut = modal(o.who ? foeName(o.who) : o.secret ? 'Unknown' : 'The enemy', [
@@ -60,7 +59,7 @@ export function myPage(run: Run, pieces: readonly Piece[], show?: (p: Piece) => 
   const { special, lent, plain } = sortArmy(pieces);
   const shut = modal('Your army', [
     h('h3', null, 'Your upgraded or changed pieces'),
-    special.map((p) => h('div', { class: 'foerow' }, pimg(p.t), h('div', null, h('b', null, PIECE_NAME[p.t]), upLines(p), pieceNotes(p).map((n) => h('p', { class: 'note' }, n))),
+    special.map((p) => h('div', { class: 'foerow' }, pimg(p.t), h('div', null, h('b', null, PIECE_NAME[p.t]), upLines(p.ups), pieceNotes(p).map((n) => h('p', { class: 'note' }, n))),
       show && btn('Show me', () => { shut(); show(p); }, { class: 'tiny' }))),
     !special.length && h('p', { class: 'dim' }, 'None yet. You can upgrade a piece after a win.'),
     plain.length > 0 && h('p', { class: 'dim' }, `No upgrades: ${tally(plain)}.`),

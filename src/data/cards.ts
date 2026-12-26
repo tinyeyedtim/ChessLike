@@ -98,9 +98,9 @@ c('Fog of War', 'Board', "The enemy can't see your pieces on your half of the bo
 c('Extra Knight', 'Pieces', 'Field one more knight than you own.', 2, 1);
 c('Extra Bishop', 'Pieces', 'Field one more bishop than you own.', 2, 1);
 c('Borrowed Rook', 'Pieces', 'Field one more rook than you own.', 1, 1);
-c('Trade Up', 'Pieces', 'Give up 3 pawns for a knight or a bishop.', 'use', 0, { need: 'ppp', kind: 'now' });
+c('Trade Up', 'Pieces', 'Give up 2 pawns for a knight or a bishop. You must still have enough pawns left.', 'use', 0, { need: 'pp', kind: 'now' });
 c('Tower Trade', 'Pieces', 'Give up a knight and a bishop for a rook.', 'use', 0, { need: 'nb', kind: 'now' });
-c('Horse Trader', 'Pieces', 'Turn all your bishops into knights, or all your knights into bishops. Each keeps its number of upgrades, picked again at random.', 'use', 0, { need: 'minor', kind: 'now' });
+c('Horse Trader', 'Pieces', 'Turn all your bishops into knights, or all your knights into bishops, up to 6 knights or 4 bishops. Each keeps its number of upgrades, picked again at random.', 'use', 0, { need: 'minor', kind: 'now' });
 c('Bishop Pair', 'Damage', 'While you have two bishops on the board, your bishop checks deal 1 extra damage.', 'run', 1, { need: 'bb' });
 c('Knight Outpost', 'Defense', "Your knights protected by a pawn can't be captured by bishops.", 'run', 1, { need: 'n' });
 c('Open File', 'Damage', 'Your rook checks up or down a column with no pawns deal 1 extra damage.', 'run', 1, { need: 'r' });

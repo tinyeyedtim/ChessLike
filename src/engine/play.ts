@@ -11,7 +11,7 @@
  */
 import {
   ALL8, attackedBy, attackersOf, attacks, bestDead, byId, canDoubleJump, canUse, dist, fwd, gen, genActions,
-  has, inCheck, isWall, kings, marriageOn, near, other, promoRow, relY, spent, up, VAL,
+  FOUR, has, inCheck, isWall, kings, lv, marriageOn, near, other, promoRow, relY, spent, up, VAL,
 } from './moves';
 import { nextRand } from './rng';
 import type { Bonus, Ev, How, Move, Piece, PT, Side, State } from './types';
@@ -89,17 +89,47 @@ function kill(s: State, p: Piece, why: string): void {
   lostPiece(s, p);
 }
 
-/** Things that happen to a side when it loses a piece, however it was lost. */
-function lostPiece(s: State, p: Piece): void {
+/** Things that happen to a side when it loses a piece, however it was lost. `by` took it, and lands on `to`. */
+function lostPiece(s: State, p: Piece, by?: Piece, to = -1): void {
   const d = p.side;
   const officer = p.t !== 'p';
-  if (p.t === 'p' && up(p, 'martyr')) heal(s, d, 1, 'martyr');
+  const stick = (why: string): void => {
+    // Counted down at the end of this same turn, so 2 means all of its next turn.
+    if (!by || by.t === 'k' || by.fr >= 2) return;
+    by.fr = 2;
+    log(s, { e: 'freeze', id: by.id, why });
+  };
+  if (p.t === 'p') {
+    const n = lv(p, 'martyr');
+    if (n) heal(s, d, Math.min(2, n), 'martyr');
+    if (n >= 3) hurt(s, other(d), 1, ['martyr']);
+    if (up(p, 'grudge')) stick('grudge');
+  }
+  if (p.t === 'b') {
+    const n = lv(p, 'rites');
+    if (n) heal(s, d, Math.min(2, n), 'rites');
+    if (n >= 3) stick('rites');
+  }
+  if (p.t === 'q' && up(p, 'vengeance')) hurt(s, other(d), 2, ['vengeance']);
+  if (p.t === 'n' && up(p, 'dismount')) {
+    const spot = homeSpot(s, d, 'p', 2, p.sq % s.N, to);
+    if (spot >= 0) lend(s, d, spot, 'dismount');
+  }
   if (officer && canUse(s, d, 'e49')) {
     mark(s, d, 'e49');
     heal(s, d, 1, 'e49');
   }
   if (has(s, d, 'm29')) setU(s, d, 'revenge', 1);
   if (officer && has(s, d, 'm30')) setU(s, d, 'sac', 1);
+}
+
+/** A pawn that is only here for this battle. */
+function lend(s: State, side: Side, sq: number, why: string): void {
+  const p = blank(s.nid++, side, 'p', sq);
+  p.lent = true;
+  p.n = 1;
+  drop(s, p, sq);
+  log(s, { e: 'spawn', id: p.id, sq, why });
 }
 
 /** An empty square on a side's back rows where a piece can appear without giving check. Never `not`. */
@@ -165,11 +195,27 @@ function capture(s: State, a: Piece, v: Piece, from: number, to: number): 'took'
   log(s, { e: 'cap', id: v.id, by: a.id, sq });
   lift(s, v);
   s.dead.push(v);
-  lostPiece(s, v);
+  lostPiece(s, v, a, to);
   if (up(a, 'slippery')) a.slip = true;
 
   const foeKings = kings(s, D);
-  if (a.t === 'k' && up(a, 'handson')) hurt(s, D, 1, ['handson']);
+  if (a.t === 'k' && up(a, 'handson')) hurt(s, D, lv(a, 'handson'), ['handson']);
+  if (a.t === 'n' && (a.u.ambush ?? 0) < lv(a, 'ambush')) {
+    markP(a, 'ambush');
+    hurt(s, D, 1, ['ambush']);
+  }
+  if (a.t === 'q' && (a.u.grace ?? 0) < FOUR[lv(a, 'grace')]!) {
+    markP(a, 'grace');
+    heal(s, A, 1, 'grace');
+  }
+  if (a.t === 'p' && up(a, 'pickpocket')) mark(s, A, 'coins', lv(a, 'pickpocket'));
+  if (!wasPawn) {
+    const n = Math.max(0, ...kings(s, A).map((k) => lv(k, 'spoils')));
+    if (n && spent(s, A, 'spoils') < FOUR[n]!) {
+      mark(s, A, 'spoils');
+      heal(s, A, 1, 'spoils');
+    }
+  }
   if (has(s, A, 'm3') && foeKings.some((k) => !k.fake && near(s, k.sq, sq))) hurt(s, D, 1, ['m3']);
   if (has(s, A, 'x6') && spent(s, A, 'x6') < 4) {
     mark(s, A, 'x6');
@@ -198,11 +244,7 @@ function capture(s: State, a: Piece, v: Piece, from: number, to: number): 'took'
       const spot = homeSpot(s, A, 'p', 1, sq % s.N, to);
       if (spot >= 0) {
         mark(s, A, 'x19');
-        const np = blank(s.nid++, A, 'p', spot);
-        np.lent = true;
-        np.n = 1;
-        drop(s, np, spot);
-        log(s, { e: 'spawn', id: np.id, sq: spot, why: 'x19' });
+        lend(s, A, spot, 'x19');
       }
     }
     if (a.t !== 'k') {
@@ -259,7 +301,8 @@ export function step(s: State, m: Move): void {
     s.b[sa] = b;
     a.n++;
     b.n++;
-    mark(s, side, m.use);
+    if (m.use === 'tradeplaces') markP(b, m.use);
+    else mark(s, side, m.use);
     s.moved = [...s.moved, a.id, b.id];
     track(s, side, a.id);
     log(s, { e: 'move', id: a.id, from: sa, to: sb });
@@ -286,7 +329,8 @@ export function step(s: State, m: Move): void {
   const p = byId(s, m.id)!;
   const wasBurning = p.burn;
   const blocking = has(s, side, 'm28') && p.t !== 'k' && m.cap < 0 && inCheck(s, side);
-  if (p.t === 'p') s.active = true;
+  // Only a pawn going forward counts, or stepping about could put off sudden death forever.
+  if (p.t === 'p' && relY(s, side, m.to) > relY(s, side, m.from)) s.active = true;
   if (m.use) {
     if (m.us === 'p') markP(p, m.use);
     else mark(s, side, m.use);
@@ -317,6 +361,7 @@ export function step(s: State, m: Move): void {
       s.moved = [...s.moved, r.id];
       log(s, { e: 'move', id: r.id, from: rf, to: r.sq, castle: true });
       if (has(s, side, 'm24')) heal(s, side, 2, 'm24');
+      if (up(r, 'homecoming')) heal(s, side, 2, 'homecoming');
     }
     if (m.dbl !== undefined) s.ep = m.dbl;
     if (fate === 'gone') kill(s, p, 'x31');
@@ -337,12 +382,15 @@ function afterLanding(s: State, p: Piece, m: Extract<Move, { k: 'm' }>, wasBurni
     if (relY(s, side, p.sq) >= promoRow(s, p)) {
       p.t = m.promo ?? 'q';
       log(s, { e: 'promo', id: p.id, t: p.t });
+      if (up(p, 'entrance')) hurt(s, other(side), lv(p, 'entrance'), ['entrance']);
       if (canUse(s, side, 'e50')) {
         mark(s, side, 'e50');
         heal(s, side, 1, 'e50');
       }
     }
   }
+  if (m.cap >= 0 && p.t === 'n' && up(p, 'thunder'))
+    for (const o of s.ps) if (o.side !== side && o.t === 'p' && near(s, o.sq, p.sq)) freeze(s, o, 1, 'thunder');
   const sand = s.sand.findIndex((w) => w.sq === p.sq && w.side !== side);
   if (sand >= 0 && p.t !== 'k') {
     s.sand = s.sand.filter((_, j) => j !== sand);
@@ -376,6 +424,11 @@ function nextBonus(s: State, m: Move): Bonus | null {
       if (p.base === 'p' && has(s, side, 'x2') && (p.t === 'p' || m.promo)) return { why: 'x2', id: p.id };
       const v = s.dead[s.dead.length - 1];
       if (p.t === 'r' && up(p, 'breakthrough') && !p.u.breakthrough && v && v.t === 'p') return { why: 'breakthrough', id: p.id };
+      if (p.t === 'n' && v) {
+        const n = lv(p, 'trample');
+        if ((p.u.trample ?? 0) < Math.min(2, n) && (v.t === 'p' || n >= 3)) return { why: 'trample', id: p.id };
+      }
+      if (p.t === 'q' && up(p, 'encore') && !p.u.encore && v && v.t !== 'p') return { why: 'encore', id: p.id, noCheck: true };
     }
     if (m.promo && has(s, side, 'x38')) return { why: 'x38', id: p.id };
     if (armed('jump') && canDoubleJump(s, p)) return { why: 'jump', id: p.id };
@@ -391,7 +444,7 @@ function spendBonus(s: State, b: Bonus): void {
   if (b.why === 'm18' || b.why === 'x18') mark(s, side, b.why);
   const p = b.id ? byId(s, b.id) : undefined;
   if (!p) return;
-  if (b.why === 'breakthrough') markP(p, 'breakthrough');
+  if (b.why === 'breakthrough' || b.why === 'trample' || b.why === 'encore') markP(p, b.why);
   if (b.why === 'jump') markP(p, up(p, 'djump') && !p.u.djump ? 'djump' : 'x9');
 }
 
@@ -428,7 +481,7 @@ function pseudo(s: State, full: boolean): Move[] {
     }
     gen(s, p, out, full, chk);
   }
-  if (b?.why === 'jump') return out.filter((m) => m.k === 'm' && isJump(s, m.from, m.to));
+  if (b?.why === 'jump' || b?.why === 'trample') return out.filter((m) => m.k === 'm' && isJump(s, m.from, m.to));
   if (!forced) genActions(s, side, out, full, chk);
   return out;
 }
@@ -556,10 +609,20 @@ export function checkInfo(s: State, S: Side): CheckInfo | null {
   let bonus = 0;
   let mult = 1;
   let multWhy = '';
+  const got: Record<string, number> = {};
   const plus = (k: string, n = 1): void => {
-    if (why.includes(k)) return;
-    why.push(k);
-    bonus += n;
+    // Two pieces with the same bonus count once, at the higher of the two.
+    if (!why.includes(k)) why.push(k);
+    bonus += Math.max(0, n - (got[k] ?? 0));
+    got[k] = Math.max(n, got[k] ?? 0);
+  };
+  /** An upgrade that adds 1, or 2 on this piece's first such check, or always 2, for 1, 2 or 3 copies. */
+  const hard = (a: Piece, k: string): void => {
+    const n = lv(a, k);
+    if (!n) return;
+    const first = n === 2 && !a.u['1' + k];
+    plus(k, n >= 3 || first ? 2 : 1);
+    if (first) spend.push(`one:${a.id}:1${k}`);
   };
   const times = (k: string, n: number): void => {
     if (n > mult) {
@@ -591,6 +654,10 @@ export function checkInfo(s: State, S: Side): CheckInfo | null {
   }
   if (has(s, S, 'x24') && count(s, S) < count(s, D)) plus('x24');
   if (has(s, S, 'x50')) plus('x50');
+  if (s.hp[S] <= 3 && !spent(s, S, 'battlecry') && kings(s, S).some((k) => up(k, 'battlecry'))) {
+    plus('battlecry', 2);
+    spend.push('battlecry');
+  }
   if (has(s, S, 'x46') && spent(s, S, 'streak') > 0) plus('x46', spent(s, S, 'streak'));
   if (has(s, S, 'b19') && s.hp[S] <= 3) times('b19', 2);
   if (by.length >= 2 && has(s, S, 'x13')) times('x13', 3);
@@ -603,9 +670,10 @@ export function checkInfo(s: State, S: Side): CheckInfo | null {
       const straight = ax === k.sq % N || ay === ((k.sq / N) | 0);
       if (a.t === 'n') {
         firstOf('e10');
-        if (up(a, 'hooves')) plus('hooves');
+        hard(a, 'hooves');
+        if (up(a, 'pair') && s.ps.some((o) => o !== a && o.side === S && o.t === 'n')) plus('pair');
         if (up(a, 'forkh') && a.u.fh) {
-          plus('forkh');
+          plus('forkh', lv(a, 'forkh'));
           spend.push('fh:' + a.id);
         }
         if (has(s, S, 'x21') && kingRoom(s, k) <= 2) times('x21', 2);
@@ -623,28 +691,32 @@ export function checkInfo(s: State, S: Side): CheckInfo | null {
           const ky = (k.sq / N) | 0;
           if ((ax === ay && kx === ky) || (ax + ay === N - 1 && kx + ky === N - 1)) plus('m15');
         }
-        if (up(a, 'sniper') && d >= 4) plus('sniper');
+        if (d >= 4) hard(a, 'sniper');
+        if (by.length >= 2 && up(a, 'crossfire')) plus('crossfire', 2);
         if (has(s, S, 'x49')) times('x49', 2);
-        if (up(a, 'blessing') && !a.u.blessing) spend.push('bless:' + a.id);
+        if ((a.u.blessing ?? 0) < FOUR[lv(a, 'blessing')]!) spend.push('bless:' + a.id);
         if (canUse(s, S, 'e7')) spend.push('pray');
         if (has(s, S, 'x35') && !straight && backed(s, a, k, 'b')) times('x35', 2);
       }
       if (a.t === 'r') {
         firstOf('e12');
-        if (up(a, 'ram')) plus('ram');
+        hard(a, 'ram');
+        if (relY(s, D, a.sq) <= 1) hard(a, 'siege');
+        if (up(a, 'lone') && !s.ps.some((o) => o !== a && o.side === S && o.t === 'r')) plus('lone', 2);
         if (has(s, S, 'm13') && ax === k.sq % N && !s.ps.some((p) => p.t === 'p' && p.sq % N === ax)) plus('m13');
         if (has(s, S, 'm14') && relY(s, D, a.sq) === 1) times('m14', 2);
         if (has(s, S, 'x34') && straight && backed(s, a, k, 'r')) times('x34', 2);
       }
       if (a.t === 'q') {
-        if (up(a, 'fury')) plus('fury');
+        hard(a, 'fury');
+        if (up(a, 'decree') && !a.u.decree) spend.push('decree:' + a.id);
         if (has(s, S, 'x34') && straight && backed(s, a, k, 'r')) times('x34', 2);
         if (has(s, S, 'x35') && !straight && backed(s, a, k, 'b')) times('x35', 2);
       }
       if (a.t === 'p') {
         firstOf('e13');
         if (has(s, S, 'm2')) times('m2', 2);
-        if (up(a, 'spear')) plus('spear');
+        hard(a, 'spear');
       }
       if (has(s, S, 'x22') && d >= 5) plus('x22', 2);
       if (has(s, S, 'x23') && s.moved.length && !s.moved.includes(a.id)) times('x23', 2);
@@ -667,9 +739,14 @@ export function checkInfo(s: State, S: Side): CheckInfo | null {
   } else if (has(s, D, 'x14') && hit.some((k) => s.ps.filter((p) => p.side === D && p !== k && near(s, p.sq, k.sq)).length >= 2)) {
     less('x14', amt);
   } else {
-    if (hit.some((k) => up(k, 'brave')) && !spent(s, D, 'brave')) {
+    if (spent(s, D, 'brave') < Math.max(...hit.map((k) => FOUR[lv(k, 'brave')]!))) {
       less('brave', 1);
       spend.push('D:brave');
+    }
+    const wall = Math.max(0, ...s.ps.map((r) => (r.side === D && r.t === 'r' && up(r, 'buttress') && hit.some((k) => near(s, k.sq, r.sq)) ? FOUR[lv(r, 'buttress')]! : 0)));
+    if (spent(s, D, 'buttress') < wall) {
+      less('buttress', 1);
+      spend.push('D:buttress');
     }
     if (canUse(s, D, 'e28')) {
       less('e28', 1);
@@ -758,6 +835,15 @@ function resolveCheck(s: State, S: Side): void {
       const p = byId(s, +k.slice(6));
       if (p) markP(p, 'blessing');
       heal(s, S, 1, 'blessing');
+    } else if (k.startsWith('one:')) {
+      const [, id, key] = k.split(':');
+      const p = byId(s, +id!);
+      if (p) markP(p, key!);
+    } else if (k.startsWith('decree:')) {
+      const p = byId(s, +k.slice(7));
+      if (p) markP(p, 'decree');
+      const v = s.ps.filter((o) => o.side === D && o.t !== 'k').sort((x, y) => VAL[y.t] - VAL[x.t])[0];
+      if (v) freeze(s, v, 1, 'decree');
     } else if (k.startsWith('D:')) mark(s, D, k.slice(2));
     else mark(s, S, k);
   }
@@ -966,6 +1052,12 @@ function sudden(s: State): void {
   if (s.quiet < SUDDEN_AFTER * 2 || s.quiet % 2) return;
   log(s, { e: 'sudden' });
   for (const side of [0, 1] as const) {
+    const calm = Math.max(0, ...kings(s, side).map((k) => FOUR[lv(k, 'nerves')]!));
+    if (spent(s, side, 'nerves') < calm) {
+      mark(s, side, 'nerves');
+      log(s, { e: 'dmg', side, amt: 0, why: ['nerves'] });
+      continue;
+    }
     s.hp[side] = Math.max(0, s.hp[side] - 1);
     log(s, { e: 'dmg', side, amt: 1, why: ['sudden'] });
   }
@@ -1053,8 +1145,12 @@ export function visible(s: State, viewer: Side): Uint8Array {
         if (m.cap >= 0) v[m.cap] = 1;
       }
     if (p.t === 'r' && up(p, 'watch')) for (let j = 0; j < N; j++) see(x, j);
-    if (p.t === 'b' && up(p, 'gaze'))
-      for (const [dx, dy] of ALL8.slice(4)) {
+    if (p.t === 'n' && up(p, 'nighteyes')) {
+      const n = 1 + lv(p, 'nighteyes');
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) see(x + i, y + j);
+    }
+    if ((p.t === 'b' && up(p, 'gaze')) || (p.t === 'q' && up(p, 'allseeing')))
+      for (const [dx, dy] of p.t === 'q' ? ALL8 : ALL8.slice(4)) {
         let hits = 0;
         for (let cx = x + dx, cy = y + dy; cx >= 0 && cy >= 0 && cx < N && cy < N && hits < 2; cx += dx, cy += dy) {
           see(cx, cy);

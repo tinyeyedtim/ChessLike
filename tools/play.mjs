@@ -90,7 +90,7 @@ while (Date.now() - t0 < 58000) {
   }
   else if (ph === 'captured') { await p.waitForSelector('.unit'); await p.locator('.page .unit').first().click(); await once('captured'); await p.click('#letgo'); }
   else if (ph === 'bosspiece') { await once('spoils'); await p.locator('.page .unit').last().click(); await once('spoils2'); await p.click('#take'); }
-  else if (ph === 'upgrade') { await p.waitForSelector('#skip'); if (!(await p.locator('.offer').count()) && await p.locator('.unit:not(.off)').count()) await p.locator('.unit:not(.off)').first().click(); await once('upgrade'); if (await p.locator('.offer').count()) await p.locator('.offer').first().click(); else await p.click('#skip'); }
+  else if (ph === 'upgrade') { await p.waitForSelector('#skip'); if (!(await p.locator('.offer').count()) && await p.locator('.unit:not(.off)').count()) await p.locator('.unit:not(.off)').first().click(); await once('upgrade'); if (await p.locator('.offer').count()) { await p.locator('.offer').first().click(); await p.waitForTimeout(150); if (await p.locator('[data-drop]').count()) await p.locator('[data-drop]').first().click(); } else await p.click('#skip'); }
   else if (ph === 'card') { await p.waitForTimeout(300); await once('card'); await p.locator('.page .card').first().click(); await p.click('#takecard'); }
   else if (ph === 'shop') { await p.waitForTimeout(900); await once('shop'); await p.click('#leave'); }
   else if (ph === 'over' || ph === 'won') { await p.waitForTimeout(900); await shot(ph); break; }

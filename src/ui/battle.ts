@@ -4,7 +4,7 @@ import { BOSSES, UNDERBOSSES } from '../data/foes';
 import { aiLevel, T } from '../data/tuning';
 import { jumpsTwice, reach } from '../engine/look';
 import { LESSONS } from '../data/lessons';
-import { PIECE_NAME, UP } from '../data/upgrades';
+import { copies, PIECE_NAME, UP, upText } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
 import { calmLeft, known, legal, play, SUDDEN_AFTER, visible } from '../engine/play';
 import { positions, type Review } from '../engine/review';
@@ -93,7 +93,7 @@ const ABILITY: Record<string, [string, string, string]> = {
   x18: ['Tempo Thief', 'hourglass', 'Take two turns in a row.'], x47: ['Freeze the Clock', 'snow', 'The enemy skips a turn after your move.'],
 };
 const BONUS: Record<string, string> = {
-  x2: 'Your pawn can move again.', breakthrough: 'Your rook can move again.', x38: 'Your new piece can move at once.', jump: 'Jump again with the same knight.', m18: 'Move a second pawn.', x18: 'Take your second turn. It can’t give check.',
+  x2: 'Your pawn can move again.', breakthrough: 'Your rook can move again.', trample: 'Your knight can jump again.', encore: 'Your queen can move again, but not to give a new check.', x38: 'Your new piece can move at once.', jump: 'Jump again with the same knight.', m18: 'Move a second pawn.', x18: 'Take your second turn. It can’t give check.',
 };
 
 export class Battle {
@@ -552,8 +552,8 @@ export class Battle {
     const name = 'Enemy ' + PIECE_NAME[p.t].toLowerCase();
     const cards = [...new Set(reach(this.s, p.id).filter((r) => r.by && !p.ups.includes(r.by)).map((r) => (r.by === 'arch' ? (p.t === 'b' ? 'x15' : 'x16') : r.by)))];
     if (jumpsTwice(this.s, p) && !p.ups.includes('djump')) cards.push('x9');
-    const all = [...p.ups, ...cards];
-    const only = all.length === 1 ? UP[all[0]!]?.text ?? CARD[all[0]!]?.text : '';
+    const all = [...new Set([...p.ups, ...cards])];
+    const only = all.length === 1 ? (UP[all[0]!] && upText(all[0]!, copies(p.ups, all[0]!))) ?? CARD[all[0]!]?.text : '';
     this.message(p.fr > 0 ? `${name}: can’t move for now.` : !all.length ? `${name}: moves as usual.` : only ? `${name}. ${nameOf(all[0]!)}: ${only}` : `${name}: ${all.map(nameOf).join(', ')}.`);
     if (all.length) this.el.msg.append(' ', btn('Read more', () => this.read(p.sq), { class: 'tiny' }));
   }
@@ -734,7 +734,7 @@ export class Battle {
         if (!settings.peeked && !this.run.lesson && known(this.s, 0).ps.some((p) => p.side === 1 && p.ups.length)) {
           settings.peeked = true;
           saveSettings();
-          toast('A gold symbol means that piece has an upgrade. Tap an enemy piece to see what it can do.', 'peektip');
+          toast('The symbols under a piece are its upgrades. Tap an enemy piece to see what it can do.', 'peektip');
         }
         this.mark();
         if (isOn(this.run, 'm48') && !this.s.bonus && !this.planned) void this.readMind();

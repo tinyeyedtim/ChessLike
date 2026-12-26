@@ -1,7 +1,7 @@
 /** Shared pieces of the interface: cards, health, pieces, pop-ups. */
 import { CARD, COMBOS, PRICE } from '../data/cards';
 import { BUFF } from '../data/foes';
-import { PIECE_NAME, PIECE_NOTE, UP } from '../data/upgrades';
+import { PIECE_NAME, PIECE_NOTE, stacks, UP, upName, upText } from '../data/upgrades';
 import type { PT } from '../engine/types';
 import { activeIds, type Run, type Unit } from '../run/run';
 import { h, hold, modal } from './dom';
@@ -41,16 +41,18 @@ export function hasMate(run: Run, id: string): boolean {
 }
 
 export function unitEl(u: Unit, o: { click?: () => void; tag?: string; on?: boolean; off?: boolean } = {}): HTMLElement {
-  const el = h('button', { type: 'button', class: `unit${o.on ? ' on' : ''}${o.off ? ' off' : ''}`, 'data-unit': u.id, 'aria-pressed': o.on === undefined ? undefined : String(o.on), 'aria-label': `${PIECE_NAME[u.t]}${u.ups.length ? ' with ' + u.ups.map((x) => UP[x]!.name).join(', ') : ''}` },
-    pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'ups' }, u.ups.map((x) => upSeal(x))), (o.tag || u.guest) && h('span', { class: 'ctag' }, o.tag ?? 'This run'));
+  const el = h('button', { type: 'button', class: `unit${o.on ? ' on' : ''}${o.off ? ' off' : ''}`, 'data-unit': u.id, 'aria-pressed': o.on === undefined ? undefined : String(o.on), 'aria-label': `${PIECE_NAME[u.t]}${u.ups.length ? ' with ' + stacks(u.ups).map(([x, n]) => upName(x, n)).join(', ') : ''}` },
+    pimg(u.t), h('span', { class: 'uname' }, PIECE_NAME[u.t]), h('span', { class: 'ups' }, stacks(u.ups).map(([x, n]) => upSeal(x, n))), (o.tag || u.guest) && h('span', { class: 'ctag' }, o.tag ?? 'This run'));
   hold(el, () => readPiece(u.t, u.ups));
   el.addEventListener('click', () => (o.click ? o.click() : readPiece(u.t, u.ups)));
   return el;
 }
-export const upSeal = (id: string): HTMLElement => h('span', { class: 'seal', title: `${UP[id]!.name}: ${UP[id]!.text}` }, icon(UP_ICON[id] ?? 'star'));
+export const upSeal = (id: string, n = 1): HTMLElement => h('span', { class: `seal ${UP[id]!.tier}`, title: `${upName(id, n)}: ${upText(id, n)}` }, icon(UP_ICON[id] ?? 'star'), n > 1 && h('i', { class: 'times' }, n));
+/** One line for each upgrade of a piece, copies counted together. */
+export const upLines = (ups: readonly string[]): HTMLElement[] => stacks(ups).map(([x, n]) => h('p', { class: 'upline' }, upSeal(x, n), h('span', null, h('b', null, upName(x, n)), ': ' + upText(x, n))));
 export function readPiece(t: PT, ups: readonly string[], o: { set?: string; notes?: string[]; title?: string; tip?: string } = {}): () => void {
   return modal(o.title ?? PIECE_NAME[t], [h('div', { class: 'rowtop' }, pimg(t, o.set), h('div', null, h('p', null, PIECE_NOTE[t]), o.notes?.map((n) => h('p', { class: 'note' }, n)))),
-    ups.map((x) => h('p', { class: 'upline' }, upSeal(x), h('span', null, h('b', null, UP[x]!.name), ': ' + UP[x]!.text))), ups.length > 0 && !!o.tip && h('p', { class: 'dim' }, o.tip)]);
+    upLines(ups), ups.length > 0 && !!o.tip && h('p', { class: 'dim' }, o.tip)]);
 }
 export const buffEl = (id: string): HTMLElement => h('div', { class: 'buff' }, h('b', null, BUFF[id]!.name), h('span', null, BUFF[id]!.text));
 

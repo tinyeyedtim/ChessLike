@@ -12,7 +12,10 @@ export const ICON: Record<string, string> = {
 export const UP_ICON: Record<string, string> = {
   quickfeet: 'arrows', spear: 'spear', stoneskin: 'shield', wide: 'side', ambitious: 'crown', martyr: 'heart', djump: 'horse', longlegs: 'arrows', hooves: 'bolt', slippery: 'ghost', steady: 'arrow', forkh: 'fork',
   heart: 'side', gaze: 'eye', sniper: 'target', slip: 'ghost', blessing: 'heart', guardian: 'shield', ram: 'bolt', sidedoor: 'diag', watch: 'eye', escort: 'crown', walls: 'wall', breakthrough: 'sword',
-  fury: 'flame', dancer: 'horse', regal: 'crown', vanish: 'ghost', commander: 'flag', stout: 'plus', lightfeet: 'arrows', brave: 'shield', handson: 'sword', rest: 'heart',
+  fury: 'flame', dancer: 'horse', regal: 'crown', vanish: 'ghost', commander: 'flag',
+  lunge: 'sword', grudge: 'snow', loyal: 'crown', stepback: 'undo', shoulder: 'pawn', pickpocket: 'coin', entrance: 'star', thickhide: 'shield', nighteyes: 'eye', thunder: 'snow', pair: 'horse', trample: 'arrows', ambush: 'sword', dismount: 'pawn',
+  pilgrim: 'arrow', sanctuary: 'shield', rites: 'plus', tithe: 'coin', crossfire: 'flame', leapfrog: 'arrows', ricochet: 'diag', rolling: 'ghost', siege: 'flag', buttress: 'shield', homecoming: 'heart', plunder: 'coin', lone: 'flame', cannon: 'target',
+  outreach: 'shield', grace: 'heart', allseeing: 'eye', wing: 'wing', tradeplaces: 'side', decree: 'snow', vengeance: 'skull', encore: 'arrows', nerves: 'hourglass', forward: 'arrow', royalpurse: 'coin', spoils: 'plus', shelter: 'wing', battlecry: 'flame', escape: 'horse', stout: 'plus', lightfeet: 'arrows', brave: 'shield', handson: 'sword', rest: 'heart',
 };
 export function icon(name: string, cls = ''): SVGSVGElement {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -1,5 +1,6 @@
 /** The board on screen. It only shows what `known()` allows; it holds no game rules. */
 import { Assets, Container, Graphics, Sprite, Text, Texture, type Ticker } from 'pixi.js';
+import { stacks } from '../data/upgrades';
 import { ICON, UP_ICON } from './icons';
 import { app, boardLayer, floodCenter, floodRadius, glow, onFlood, shake } from './stage';
 import { paintedUrl } from './paint';
@@ -505,10 +506,13 @@ export class BoardView {
     v.color.alpha = v.color01;
     v.ink.tint = v.color.tint = p.fr > 0 ? 0x9fd4f5 : p.burn ? 0xffb27a : 0xffffff;
     v.marks.removeChildren().forEach((m) => m.destroy({ children: true }));
-    const list = p.ups.map((u) => UP_ICON[u] ?? 'star');
-    list.forEach((n, i) => {
-      const g = badge(n, 0xe0ae45, 0x2a1a10);
-      g.position.set((i - (list.length - 1) / 2) * 0.25, 0.4);
+    const list = stacks(p.ups);
+    // Five badges still fit on one square. Copies share one, with a brighter color.
+    const gap = Math.min(0.25, 0.8 / Math.max(1, list.length - 1));
+    list.forEach(([id, copies], i) => {
+      const g = badge(UP_ICON[id] ?? 'star', [0xe0ae45, 0xffe88a, 0xff8f5c][copies - 1] ?? 0xff8f5c, 0x2a1a10);
+      if (list.length > 4) g.scale.set(0.85);
+      g.position.set((i - (list.length - 1) / 2) * gap, 0.4);
       v.marks.addChild(g);
     });
     const state = p.fr > 0 ? 'snow' : p.burn ? 'flame' : p.u.brave ? 'shield' : p.u.named ? 'coin' : '';

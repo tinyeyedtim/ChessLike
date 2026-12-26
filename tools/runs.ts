@@ -3,11 +3,11 @@ import { appendFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { BUFFS } from '../src/data/foes';
 import { ARMIES, T } from '../src/data/tuning';
-import { UPGRADES } from '../src/data/upgrades';
+import { pickUpgrade } from '../src/run/battle';
 import { Rng } from '../src/engine/rng';
 import type { PT } from '../src/engine/types';
 import { botRun } from '../src/sim/bot';
-import { keepLimit, newMeta, type Meta } from '../src/run/run';
+import { newMeta, type Meta } from '../src/run/run';
 
 const e = process.env;
 /** TUNE tries other numbers without editing the game, for example TUNE='{"winHeal":3}'. */
@@ -21,10 +21,15 @@ export function metaAt(leg: number, seed: number): Meta {
   meta.streak = leg - 1;
   meta.order = r.shuffle(['beggar', 'twins', 'puppet', 'moth', 'clockwork', 'butcher', 'blind', 'winter', 'tide']).concat('mirror');
   const order: PT[] = ['r', 'p', 'p', 'n', 'b', 'p', 'r', 'p', 'n', 'p', 'b', 'p', 'q', 'p', 'p'];
-  const army = (['k', ...order.slice(0, keepLimit(meta) - 1)] as PT[]).map((t, i) => {
-    const n = Math.min(3, r.int(2 + Math.floor(leg / 3)));
-    return { id: i + 1, t, ups: r.shuffle(UPGRADES[t].map((u) => u.id)).slice(0, n) };
+  const army = (['k', ...order.slice(0, Math.min(T.armyMax, T.armyStart + 2 * (leg - 1)) - 1)] as PT[]).map((t, i) => {
+    return { id: i + 1, t, ups: [] as string[] };
   });
+  // As many upgrades as the plan says an army should have by now.
+  for (let left = T.upGoal[leg - 2]!, k = 0; left > 0 && k < 999; k++) {
+    const u = r.pick(army);
+    const x = u.ups.length < T.upLimit[leg - 2]! ? pickUpgrade(r, u.t, u.ups, leg - 1) : undefined;
+    if (x) { u.ups.push(x.id); left--; }
+  }
   meta.carry = { army, hand: [], money: 10, buffs: r.shuffle(BUFFS.map((b) => b.id)).slice(0, leg - 1), diff: +(e.DIFF ?? 1) };
   return meta;
 }

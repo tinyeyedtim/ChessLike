@@ -28,7 +28,7 @@ export function reach(real: State, id: number): Reach[] {
   };
   const plain = goes([], {}, false);
   const extras: [string, Set<number>][] = [
-    ...p.ups.map((u): [string, Set<number>] => [u, goes([u], {}, false)]),
+    ...[...new Set(p.ups)].map((u): [string, Set<number>] => [u, goes(p.ups.filter((x) => x === u), {}, false)]),
     ...(p.u.arch ? [['arch', goes([], {}, true)] as [string, Set<number>]] : []),
     ...Object.keys(s.fx[1]).map((c): [string, Set<number>] => [c, goes([], { [c]: s.fx[1][c]! }, false)]),
   ];

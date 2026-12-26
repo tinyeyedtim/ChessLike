@@ -13,7 +13,7 @@ test('career', { timeout: 1e9 }, () => {
       const leg = meta.streak + 1;
       const { run, res } = botRun(meta, ++seed, { level: { depth: 1, noise: 0.05, blunder: 0, ms: 1e9 }, nodes: 400, enemyNodes: 150, enemy: () => ({ depth: 1, noise: 3, blunder: 1, slip: 9, ms: 1e9 }) } as any, 0);
       const f = res.foe!;
-      appendFileSync('.tools/career.jsonl', JSON.stringify({ leg, won: res.won, me: run.army.map((u) => [u.t, u.ups]), foe: f.units.map((t, i) => [t, f.ups[i]]), mods: f.mods, N: run.N, act: f.act, b: run.battle }) + '\n');
+      appendFileSync('.tools/career.jsonl', JSON.stringify({ leg, won: res.won, me: run.army.map((u) => [u.t, u.ups]), foe: f.units.map((t, i) => [t, f.ups[i]]), mods: f.mods, N: run.N, act: f.act, ups: res.ups, b2: res.bought2, left: res.left, res: { gap: res.gap }, b: run.battle }) + '\n');
       if (meta.streak === 0) break;
     }
   }

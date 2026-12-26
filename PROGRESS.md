@@ -26,6 +26,7 @@ Last updated: 2026-12-26
 - **"Your upgrades" (2026-12-26):** a button by your own health with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
 - **Why did I lose (2026-12-26):** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 377 tests pass.
+- **New armies, rewards and upgrades (2026-12-26):** 77 upgrades with rarity and stacking, piece limits, one reward per win, 3 shops, eased first runs. 451 tests pass.
 
 ## On the web
 
@@ -33,17 +34,23 @@ Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh to
 
 ## Next
 
-"Next: fair armies and upgrades to run 10" in PLAN.md. The owner is still discussing it: **don't start until they say so.**
+The owner plays the new rules (see PLAN.md, "Fair armies and upgrades to run 10"). Then tune, and maybe add more upgrades.
 
-## Measured difficulty (simple computer player on King, 2026-12-24)
+## Measured difficulty (simple computer player, new rules, 2026-12-26)
 
-- Run 1: 12.3% won of 341. On Squire 23.2% of 289. Skill now climbs every battle and every run.
-- Measured before the last skill change: run 2 8.4% of 178. Run 4: 5.3% of 114. Run 7: 3.4% of 58. Run 10: 0 of 20.
-- A test player that thinks harder won 2 of 11 at run 7. Few games, so these late numbers are rough.
+| | Runs won | Win % per battle, 1 to 10 |
+|---|---|---|
+| Squire run 1 (207 runs) | 46% | 100 98 99 94 94 93 89 92 89 74 |
+| Squire run 2 (124, before the last easing) | 34% | 98 94 97 90 92 89 83 87 89 76 |
+| Squire run 3 (80) | 13% | 93 89 88 81 87 85 80 82 78 56 |
+| Squire run 5 (33) | 6% | 97 91 97 79 82 100 72 77 80 25 |
+| King run 1 (285) | 13% | 92 96 93 82 82 89 72 78 84 51 |
+
+Runs 7 to 10 on Squire: about 6 to 13%, from 27 to 53 runs each, so rough. The test player buys one upgrade per shop and has about $3 left. `tools/pace.pace.ts` (SIM=pace) measures when armies are full, `tools/rewards.mjs` takes pictures of all reward pages.
 
 ## Known problems
 
-- Late runs are not measured fairly. The old numbers for runs 7 to 10 used a made-up army. Armies built by real play end up as only queens and rooks with 3 upgrades each by run 6, and the enemy never has more than 2 queens. The next plan fixes this.
+- Squire gets steep from run 3, mostly because of the final boss. Waiting for what the owner finds.
 - Real phone: the owner plays and tests on theirs and says it plays well (2026-12-26). Don't bring it up again unless they do.
 - Money and card strength were not measured card by card.
 

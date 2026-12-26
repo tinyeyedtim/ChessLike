@@ -6,11 +6,12 @@ import { problems } from '../engine/check';
 import { VAL } from '../engine/moves';
 import { play } from '../engine/play';
 import { Rng } from '../engine/rng';
+import { UP } from '../data/upgrades';
 import type { PT, State } from '../engine/types';
 import {
   advance, armyFull, armyLimit, armySize, beginBattle, buffOffer, buyCard, buyKit, buyPiece, cardPrice, endBattle, cardCount, cardsFull, handLimit, keepLimit, kitPrice, maxHp,
   newRun, openSetup, piecePrice, playCard, saveCost, settleCaptured, slotLimit, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeUpgrade,
-  whyNot, type Meta, type Run,
+  buyUp, canMakeRoom, isTrained, offerOk, takeShopCard, upCount, upPrice, whyNot, type Meta, type Offer, type Run,
 } from '../run/run';
 
 export interface BotOptions {
@@ -48,11 +49,22 @@ const cardValue = (run: Run, id: string): number => {
   return v;
 };
 
+/** For a full piece: the upgrade it can best do without. */
+const worst = (run: Run, o: Offer): number => {
+  const u = run.army.find((x) => x.id === o.unit)!;
+  const v = (id: string): number => ({ common: 1, rare: 2, royal: 3 })[UP[id]!.tier] + u.ups.filter((x) => x === id).length;
+  return u.ups.map((id, i) => [v(id), i] as const).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 0;
+};
 /** One battle, for measuring. */
 export interface Fought { b: number; first: number; hp: number; fhp: number; win: number }
 export interface RunResult {
   /** Per battle: [points, pieces] of the player and of the enemy at the start. */
   gap: number[][][];
+  /** Per battle: upgrades and pieces in the player's army at the start, and upgrades of the enemy. */
+  ups: number[][];
+  /** Upgrades bought in shops, and money left after each shop. */
+  bought2: number;
+  left: number[];
   log: Fought[];
   foe: (Run['foe'] & { act: number }) | null;
   won: boolean;
@@ -76,7 +88,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
     : undefined;
   const offer = buffOffer(meta, r);
   const run = newRun(meta, { diff, army: r.pick(meta.armies), keep, buff: offer.length ? r.pick(offer) : null, seed });
-  const res: RunResult = { won: false, battle: 0, hp: [], used: [], offered: [], bought: [], who: '', how: '', turns: [], money: 0, kits: {}, gap: [], log: [], foe: null };
+  const res: RunResult = { won: false, battle: 0, hp: [], used: [], offered: [], bought: [], who: '', how: '', turns: [], money: 0, kits: {}, gap: [], ups: [], bought2: 0, left: [], log: [], foe: null };
   let guard = 0;
   const sizes: number[] = ((res as unknown as { sizes: number[] }).sizes = []);
   while (run.phase !== 'over' && run.phase !== 'won') {
@@ -88,6 +100,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
       case 'map':
         sizes.push(run.army.length);
         openSetup(run);
+        res.ups.push([upCount(run), armySize(run), run.foe!.ups.flat().length]);
         break;
       case 'setup': {
         for (let i = run.hand.length - 1; i >= 0; i--) {
@@ -130,24 +143,22 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
         left.sort((a, b) => val(a) - val(b));
         const u = left[0]!;
         const pay = val(u) >= 3 && run.money >= saveCost(run, u);
-        settleCaptured(run, u, pay);
+        settleCaptured(run, meta, u, pay);
         break;
       }
       case 'bosspiece': {
         const pc = run.reward!.pieceChoices;
         const t = pc.map((_, i) => i).sort((a, b) => VAL[pc[b]!] - VAL[pc[a]!])[0]!;
-        const weak = run.army.filter((u) => u.t !== 'k' && !u.guest).sort((a, b) => VAL[a.t] + a.ups.length - VAL[b.t] - b.ups.length)[0];
-        takeBossPiece(run, t, weak?.id);
+        const weak = canMakeRoom(run, pc[t]!).sort((a, b) => VAL[a.t] + a.ups.length - VAL[b.t] - b.ups.length)[0];
+        if (!takeBossPiece(run, t, weak?.id)) takeBossPiece(run, null);
         break;
       }
       case 'upgrade': {
-        const of = Object.entries(run.reward!.offers);
+        const of = run.reward!.offers.map((o, i) => ({ o, i }));
         if (!armyFull(run) && r.chance(0.6) && takeRecruit(run, meta, 0)) break;
-        if (!of.length) takeUpgrade(run, meta, null, null);
-        else {
-          const [id, list] = r.pick(of);
-          takeUpgrade(run, meta, +id, r.pick(list));
-        }
+        const open = of.filter(({ o }) => !isTrained(run, o.unit));
+        const x = open.length ? r.pick(open) : r.pick(of);
+        takeUpgrade(run, meta, x ? x.i : null, x && worst(run, x.o));
         break;
       }
       case 'card': {
@@ -162,6 +173,8 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
         res.offered.push(...shop.cards.map((c) => c.id));
         res.money += run.money;
         takeFreePawn(run);
+        const gift = shop.free.slice().sort((a, b) => cardValue(run, b) - cardValue(run, a))[0];
+        if (gift && !cardsFull(run)) takeShopCard(run, gift);
         for (let i = run.hand.length - 1; i >= 0; i--) {
           const c = CARD[run.hand[i]!]!;
           if (c.id === 'e5' || c.id === 'e6' || c.id === 'm8' || c.id === 'm10' || c.kind !== 'now' || whyNot(run, i, 'shop')) continue;
@@ -176,12 +189,16 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
         if (missing() >= 1) kit('gamble');
         if (missing() >= 7 && run.money >= kitPrice(run, 'full')) kit('full');
         while (missing() >= 3 && run.hp <= 7 && run.money >= kitPrice(run, 'patch')) kit('patch');
+        // One upgrade, if there is money for it.
+        const at = shop.ups.findIndex((o) => offerOk(run, o) && !isTrained(run, o.unit) && upPrice(run, o.up) <= run.money);
+        if (at >= 0 && buyUp(run, at)) res.bought2++;
         shop.units.map((u, i) => ({ u, i })).sort((a, b) => VAL[b.u.t] - VAL[a.u.t]).forEach(({ u, i }) => {
           if (piecePrice(run, u.t) <= run.money) buyPiece(run, i);
         });
         shop.cards.forEach((c, i) => {
           if (run.hand.length < slotLimit(run) && cardPrice(run, c.id) <= run.money && buyCard(run, i)) res.bought.push(c.id);
         });
+        res.left.push(run.money);
         advance(run, meta);
         break;
       }

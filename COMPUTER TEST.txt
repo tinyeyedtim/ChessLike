@@ -25,7 +25,7 @@ TRY THESE (about 20 minutes)
 [ ] Click a piece, then a square. Then try dragging a piece instead.
 [ ] Right-click a piece, a card and a fog square. Is it clear what they do?
 [ ] Put the enemy king in check. Does the damage feel good?
-[ ] Win, upgrade a piece, take a card, and visit the shop after battle 2.
+[ ] Win, take a card, upgrade a piece after battle 2, and visit the shop after battle 3.
 [ ] Capture a piece with a gold seal, win, and recruit it.
 [ ] Reach the first underboss at battle 4.
 [ ] Close the browser in the middle of a fight and start again.

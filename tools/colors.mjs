@@ -20,5 +20,5 @@ await p.evaluate(() => { const i = document.querySelector('[aria-label="Any clot
 await p.locator('.btn', { hasText: 'Back' }).click(); await p.locator('.btn', { hasText: 'Collection' }).click(); await shot('collection');
 await p.locator('.btn', { hasText: 'Back' }).click(); await p.click('#new'); await p.click('#begin'); await p.click('#go'); await p.waitForSelector('#fight'); await p.waitForTimeout(800); await p.click('#fight'); await p.waitForTimeout(1200); await shot('outline');
 await p.evaluate(() => { const v = window.__game.live(); v.s = { ...v.s, over: { win: 0, how: 'health' } }; v.run.state = v.s; v.run.battle = 9; void v.finish(); });
-await p.click('#continue'); await p.waitForTimeout(400); await p.click('#skip'); await p.click('#nocard'); await p.waitForSelector('#leave'); await shot('shop');
+await p.click('#continue'); await p.waitForTimeout(400); await p.waitForSelector('#leave'); await shot('shop');
 console.log(name, n, 'problems', bad.length, bad.slice(0, 3).join(' | ')); await b.close();

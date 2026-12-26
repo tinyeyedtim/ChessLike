@@ -4,7 +4,7 @@ import { BOSSES, UNDERBOSSES } from '../data/foes';
 import { PIECE_NAME } from '../data/upgrades';
 import { Rng } from '../engine/rng';
 import type { Piece, PT } from '../engine/types';
-import { activeIds, beginBattle, copyTarget, handLimit, cardCount, isOn, maxHp, playCard, removeActive, slotLimit, whyNot, type ActiveCard, type PlayChoice, type Run } from '../run/run';
+import { activeIds, beginBattle, copyTarget, handLimit, cardCount, horses, isOn, maxHp, playCard, removeActive, slotLimit, tradeUp, whyNot, type ActiveCard, type PlayChoice, type Run } from '../run/run';
 import { autoPlace, canPlace, currentMods, fieldArmy, livingWall, pickOk, zoneFor, type FieldPiece, type Placement } from '../run/battle';
 import { cardEl, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } from './bits';
 import { battleMusic, dressBattle, fitBoard, theBoard } from './battle';
@@ -339,7 +339,7 @@ export class Setup {
 export function askChoices(run: Run, i: number, ok: (ch: PlayChoice) => void): void {
   const id = run.hand[i]!;
   const c = CARD[id]!;
-  const picks: Partial<Record<string, [PT, number][]>> = { e5: [['p', 1]], m8: [['p', 3]], m9: [['n', 1], ['b', 1]] };
+  const picks: Partial<Record<string, [PT, number][]>> = { e5: [['p', 1]], m8: [['p', 2]], m9: [['n', 1], ['b', 1]] };
   const pickUnits = (then: (u: number[]) => void): void => {
     const need = (picks[id] ?? []).filter(([t, n]) => run.army.filter((u) => u.t === t).length > n);
     if (!need.length) return then([]);
@@ -364,7 +364,7 @@ export function askChoices(run: Run, i: number, ok: (ch: PlayChoice) => void): v
     const shut = modal(c.name, [h('p', null, 'Choose what to give up: ' + need.map(([t, n]) => `${n} ${PIECE_NAME[t].toLowerCase()}${n > 1 ? 's' : ''}`).join(' and ') + '.'), box, h('div', { class: 'btns' }, done, btn('Cancel', () => shut()))]);
   };
   const pickTo = (then: (t: PT) => void): void => {
-    const shut = modal(c.name, [h('p', null, id === 'm8' ? 'Which piece joins you?' : 'Turn them all into which?'), h('div', { class: 'units' }, (['n', 'b'] as PT[]).filter((t) => id === 'm8' || run.army.some((u) => u.t === (t === 'n' ? 'b' : 'n'))).map((t) =>
+    const shut = modal(c.name, [h('p', null, id === 'm8' ? 'Which piece joins you?' : 'Turn them all into which?'), h('div', { class: 'units' }, (id === 'm8' ? tradeUp(run) : horses(run)).map((t) =>
       h('button', { type: 'button', class: 'unit', on: { click: () => { shut(); then(t); } } }, pimg(t), h('span', { class: 'uname' }, PIECE_NAME[t] + (id === 'm10' ? 's' : '')))))]);
   };
   if (id === 'm8') return pickUnits((units) => pickTo((to) => ok({ units, to })));

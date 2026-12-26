@@ -5,6 +5,8 @@ import { kindOf, T } from '../src/data/tuning';
 import { VAL } from '../src/engine/moves';
 import { currentMods, fieldArmy, hanging, openers, riders } from '../src/run/battle';
 import { Rng } from '../src/engine/rng';
+import type { PT } from '../src/engine/types';
+import { whyNotArmy } from '../src/run/limits';
 import {
   advance, armyFull, armySize, beginBattle, buyPiece, maxHp, buffDue, buffOffer, buyCard, cardCount, cardPrice, cardsFull, endBattle, gainCard, handLimit, keepLimit, loseRun, newMeta, newRun, openSetup, playCard,
   sellCard, sellValue, settleCaptured, takeBossPiece, takeFreeCard, takeRecruit, takeUpgrade, tradeCard, type Meta, type Run,
@@ -24,12 +26,9 @@ function winBattle(run: Run, meta: Meta): void {
   s.hp[1] = 0;
   s.hp[0] = Math.max(1, s.hp[0]);
   endBattle(run, meta);
-  while (run.phase === 'captured') settleCaptured(run, run.reward!.captured.find((u) => !run.reward!.lost.includes(u))!, false);
+  while (run.phase === 'captured') settleCaptured(run, meta, run.reward!.captured.find((u) => !run.reward!.lost.includes(u))!, false);
   if (run.phase === 'bosspiece') takeBossPiece(run, !armyFull(run) ? 0 : null);
-  if (run.phase === 'upgrade') {
-    const o = Object.entries(run.reward!.offers)[0];
-    takeUpgrade(run, meta, o ? +o[0] : null, o ? o[1][0]! : null);
-  }
+  while (run.phase === 'upgrade') expect(takeUpgrade(run, meta, run.reward!.offers.length ? 0 : null, 0)).toBe(true);
   if (run.phase === 'card') takeFreeCard(run, meta, null);
   if ((run.phase as string) === 'shop') advance(run, meta);
 }
@@ -54,12 +53,12 @@ describe('the whole game', () => {
       expect(run.buffs.length).toBe(leg - 1);
       expect(new Set(run.buffs).size).toBe(leg - 1);
       expect(run.N).toBe(leg >= 8 && run.army.length >= 10 ? 10 : run.army.length < 8 ? 6 : 8);
-      expect([run.army.length, run.room]).toEqual(new Array(2).fill([0, 4, 6, 8, 10, 12, 14, 16, 16, 16, 16][leg]));
+      expect([run.army.length, run.room]).toEqual(new Array(2).fill(Math.min(16, 3 + leg * 2)));
       expect(Object.keys(run.twist).length).toBe(6);
       met.push(run.boss);
       unders.push(...run.unders);
       winRunNow(run, meta);
-      expect(run.army.length).toBe(Math.min(16, 4 + leg * 2));
+      expect(run.army.length).toBe(Math.min(16, 5 + leg * 2));
     }
     expect(met[9]).toBe('mirror');
     expect(new Set(met).size).toBe(BOSSES.length);
@@ -89,7 +88,7 @@ describe('the whole game', () => {
     expect(buffDue(meta)).toBe(false);
     const b = start(meta, 0, 9);
     expect([b.leg, b.boss, b.buffs, b.money]).toEqual([2, a.boss, a.buffs, meta.carry!.money + (b.buffs.includes('b8') ? 15 : 0)]);
-    expect(b.army.length).toBe(Math.min(6, meta.carry!.army.length));
+    expect(b.army.length).toBe(meta.carry!.army.length);
   });
   test('the final boss is unknown in about 1 run in 20', () => {
     let hidden = 0;
@@ -124,6 +123,8 @@ describe('the whole game', () => {
       let sum = 0;
       for (let i = 0; i < 120; i++) {
         const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i * 3 + 1 });
+        // Runs 1 and 2 hold his cards back on purpose.
+        run.leg = 3;
         run.battle = battle;
         run.army = run.army.concat([{ id: 50, t: 'n', ups: [] }, { id: 51, t: 'b', ups: [] }]).map((u, j) => ({ ...u, ups: u.t !== 'k' && j <= ups ? ['x', 'y'].slice(0, Math.ceil(ups / 5)) : [] }));
         run.active = ['m25', 'm3', 'm31', 'm34'].slice(0, own).map((id) => ({ id, left: null }));
@@ -181,8 +182,8 @@ describe('the whole game', () => {
     // The army is full, so somebody has to give up a place.
     expect(takeRecruit(run, meta, 0)).toBe(false);
     expect(takeRecruit(run, meta, 0, run.army.find((u) => u.t === 'p')!.id)).toBe(true);
-    expect(run.army.length).toBe(4);
-    expect([run.money, run.army.at(-1)!.t, run.army.at(-1)!.ups, run.phase]).toEqual([0, 'n', ['longlegs'], 'card']);
+    expect(run.army.length).toBe(5);
+    expect([run.money, run.army.at(-1)!.t, run.army.at(-1)!.ups, run.phase]).toEqual([0, 'n', ['longlegs'], 'map']);
   });
   test('riders never bring more than four knights, and cost the same points', () => {
     expect(riders(['b', 'b', 'n', 'n', 'n', 'n', 'n', 'p'])).toEqual(['n', 'n', 'n', 'n', 'b', 'b', 'b', 'p']);
@@ -204,7 +205,11 @@ describe('the whole game', () => {
     for (let i = 0; i < 400; i++) {
       const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
       const n = 2 + r.int(14);
-      run.army = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(i % 9 ? 6 : 7)]!)].map((t, j) => ({ id: j + 1, t: t as 'k', ups: [] }));
+      // Armies a player could really have: enough pawns, and never too many of one piece.
+      let list: PT[] = [];
+      do list = ['k', ...Array.from({ length: n - 1 }, () => (['p', 'p', 'p', 'n', 'b', 'r', 'q'] as const)[r.int(i % 9 ? 6 : 7)]!)]; while (whyNotArmy(['k'], list));
+      run.leg = 4;
+      run.army = list.map((t, j) => ({ id: j + 1, t, ups: [] }));
       run.battle = [1, 5, 6, 9][i % 4]!;
       run.twist = {};
       openSetup(run);
@@ -282,6 +287,29 @@ describe('first moves', () => {
   });
 });
 
+describe('first turns of two moves', () => {
+  test('nobody can be checkmated on the first turn by a double jump or a second move', { timeout: 60000 }, () => {
+    // Seen on 2026-12-26: a late army lost on turn 1 to two jumps in a row.
+    let slow = 0;
+    for (let i = 0; i < 60; i++) {
+      const run = newRun(newMeta(), { diff: 1, army: 'start', buff: null, seed: i + 1 });
+      run.leg = 7;
+      run.battle = 9;
+      const U: Partial<Record<PT, string[]>> = { n: ['djump', 'trample', 'trample', 'trample'], q: ['encore', 'dancer'], r: ['breakthrough', 'ram'], b: ['ricochet', 'pilgrim'], p: ['lunge', 'loyal'] };
+      run.army = [...'kqqrrrbbbnnnpppp'].map((t, j) => ({ id: j + 1, t: t as PT, ups: U[t as PT] ?? [] }));
+      openSetup(run);
+      run.N = 8;
+      run.foe!.ups = run.foe!.units.map((t) => U[t] ?? []);
+      if (i % 2) run.foe!.queue = ['x9'];
+      const t0 = performance.now();
+      beginBattle(run);
+      slow = Math.max(slow, performance.now() - t0);
+      expect(openers(run.state!)).toBeLessThan(1000);
+    }
+    expect(slow).toBeLessThan(4000);
+  });
+});
+
 describe('legendary cards', () => {
   const withCard = (id: string, seed = 5): { run: Run; meta: Meta } => {
     const meta = newMeta();
@@ -290,28 +318,26 @@ describe('legendary cards', () => {
     playCard(run, meta, 0);
     return { run, meta };
   };
-  test('are offered about 2 times in 100, never in shops', () => {
+  test('are offered about 5 times in 100, never for sale', () => {
     let seen = 0;
     for (let i = 0; i < 6000; i++) {
       const meta = newMeta();
       const run = start(meta, 1, i + 1);
-      run.battle = 2;
+      run.battle = 3;
       openSetup(run);
       run.state = { over: { win: 0, how: 'health' }, hp: [10, 0], tn: [5, 5], u: [{}, {}], ps: [], dead: [] } as never;
       endBattle(run, meta);
-      takeUpgrade(run, meta, null, null);
-      if (run.reward!.freeCards.some((c) => CARD[c]!.tier === 'legendary')) seen++;
-      takeFreeCard(run, meta, null);
+      if (run.shop!.free.some((c) => CARD[c]!.tier === 'legendary')) seen++;
       expect(run.shop!.cards.some((c) => CARD[c.id]!.tier === 'legendary')).toBe(false);
     }
-    expect(seen / 6000).toBeGreaterThan(0.013);
-    expect(seen / 6000).toBeLessThan(0.028);
+    expect(seen / 6000).toBeGreaterThan(0.038);
+    expect(seen / 6000).toBeLessThan(0.062);
   });
   test('Sister Queens take no room, are not matched by the enemy, and are gone for good', () => {
     const { run, meta } = withCard('l1');
-    expect([run.army.filter((u) => u.t === 'q').length, armySize(run), armyFull(run)]).toEqual([2, 4, true]);
+    expect([run.army.filter((u) => u.t === 'q').length, armySize(run), armyFull(run)]).toEqual([2, 5, true]);
     openSetup(run);
-    expect(run.foe!.units.length).toBeLessThanOrEqual(4);
+    expect(run.foe!.units.length).toBeLessThanOrEqual(5);
     expect(run.foe!.units.reduce((n, u) => n + VAL[u], 0)).toBeLessThanOrEqual(10);
     beginBattle(run);
     const s = run.state!;
@@ -321,9 +347,9 @@ describe('legendary cards', () => {
     s.dead.push(q);
     s.over = { win: 0, how: 'health' };
     endBattle(run, meta);
-    expect(run.phase).toBe('upgrade');
+    expect(run.phase).toBe('card');
     expect(run.army.filter((u) => u.t === 'q').length).toBe(1);
-    winRunNow((takeUpgrade(run, meta, null, null), takeFreeCard(run, meta, null), run), meta);
+    winRunNow((takeFreeCard(run, meta, null), run), meta);
     expect(meta.carry!.army.some((u) => u.t === 'q')).toBe(false);
   });
   test('Living Wall fills every empty square around the king', () => {
@@ -358,12 +384,11 @@ describe('cards', () => {
     const meta = newMeta();
     const run = newRun(meta, { diff: 1, army: 'start', buff: null, seed: 8 });
     winBattle(run, meta);
+    run.battle = 3;
     openSetup(run);
     beginBattle(run);
     run.state!.over = { win: 0, how: 'health' };
     endBattle(run, meta);
-    takeUpgrade(run, meta, null, null);
-    takeFreeCard(run, meta, null);
     expect(run.phase).toBe('shop');
     run.hand = [];
     run.active = [];
@@ -388,10 +413,10 @@ describe('cards', () => {
     expect(buyPiece(run, 0)).toBe(false);
     expect(run.money).toBe(99);
     expect(buyPiece(run, 0, run.army.find((u) => u.t === 'p')!.id)).toBe(true);
-    expect(run.army.length).toBe(4);
+    expect(run.army.length).toBe(5);
     run.army.pop();
     expect(buyPiece(run, 1)).toBe(true);
-    expect(run.army.length).toBe(4);
+    expect(run.army.length).toBe(5);
   });
   test('selling pays half price, throwing away pays nothing, and trading in works when full', () => {
     const { run } = shopRun();
@@ -423,7 +448,7 @@ describe('cards', () => {
   test('every shop has 5 cards and every free pick has 4', () => {
     const { run } = shopRun();
     expect(run.shop!.cards.length).toBe(5);
-    expect(T.freeChoices).toBe(4);
+    expect([T.freeChoices, run.shop!.free.length, run.shop!.ups.length]).toEqual([4, 3, 2]);
     expect(BUFFS.length).toBe(25);
   });
 });
