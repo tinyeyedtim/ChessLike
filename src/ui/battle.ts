@@ -7,6 +7,7 @@ import { LESSONS } from '../data/lessons';
 import { PIECE_NAME, UP } from '../data/upgrades';
 import { attacks, bestDead, genArms, inCheck, kings } from '../engine/moves';
 import { calmLeft, known, legal, play, SUDDEN_AFTER, visible } from '../engine/play';
+import { positions, type Review } from '../engine/review';
 import type { Ev, Move, Piece, State } from '../engine/types';
 import { activeIds, endBattle, isOn, lessonRun, type Run } from '../run/run';
 import type { Ask } from './ai.worker';
@@ -19,7 +20,7 @@ import { icon } from './icons';
 import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
 import { game, save, saveSettings, settings } from './store';
-import { foeName, nameOf, pieceNotes } from './words';
+import { endWords, foeName, nameOf, pieceNotes, turnWords } from './words';
 
 let board: BoardView | null = null;
 export const theBoard = (): BoardView => (board ??= new BoardView());
@@ -28,7 +29,8 @@ export const theBoard = (): BoardView => (board ??= new BoardView());
 let worker: Worker | null = null;
 let asks = 0;
 const waiting = new Map<number, (v: { out?: unknown; err?: string }) => void>();
-function ask(q: Omit<Ask, 'n'>): Promise<{ out?: unknown; err?: string }> {
+type Asked = Ask extends infer A ? (A extends Ask ? Omit<A, 'n'> : never) : never;
+function ask(q: Asked): Promise<{ out?: unknown; err?: string }> {
   if (!worker) {
     worker = new Worker(new URL('./ai.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<{ n: number }>) => {
@@ -619,6 +621,7 @@ export class Battle {
     this.peek = 0;
     sfx('card');
     this.s = play(this.s, m);
+    this.run.tale?.ms.push(m);
     if (m.k === 'zug') toast('He has to move that piece next turn.');
     else if (m.k === 'arm' && this.s.u[0]['arm:' + m.use]) this.message(ABILITY[m.use]![2]);
     else this.message('');
@@ -647,6 +650,7 @@ export class Battle {
     sfx('page');
     this.s = { ...old, u: [{ ...old.u[0], ...(this.s.u[0].e44 ? { e44: 1 } : {}), ...(this.s.u[0].m47 ? { m47: 1 } : {}), ...(this.s.u[0].e45 ? { e45: 1 } : {}), [id]: 1 }, old.u[1]] };
     this.run.undo = null;
+    this.rewind(old);
     this.sel = 0;
     this.peek = 0;
     this.hint = null;
@@ -655,6 +659,13 @@ export class Battle {
     danger(this.s.hp[0] <= 3);
     this.settle();
     this.message('Your last move is undone.');
+  }
+  /** Forgets the moves that were taken back. */
+  private rewind(to: State): void {
+    const { tale } = this.run;
+    if (!tale) return;
+    const at = positions(tale).findLastIndex((s) => s.tn[0] === to.tn[0] && s.tn[1] === to.tn[1] && s.turn === 0 && !s.bonus && s.rng === to.rng && s.ps.every((p, i) => p.sq === to.ps[i]?.sq));
+    this.run.tale = at < 0 ? null : { s: tale.s, ms: tale.ms.slice(0, at) };
   }
   private go(m: Move): void {
     void this.turn(m);
@@ -678,6 +689,7 @@ export class Battle {
     const before = this.s;
     const after = play(before, m);
     this.s = after;
+    this.run.tale?.ms.push(m);
     this.count(after.ev ?? []);
     this.keep();
     this.legal = [];
@@ -1007,20 +1019,66 @@ export class Battle {
     }
     if (this.run.lesson) return this.lessonEnd(won);
     const how = { checkmate: won ? 'Checkmate.' : 'Checkmated.', health: won ? 'His king has no health left.' : 'Your king has no health left.', resign: 'You gave up.' }[o.how];
+    // After a loss the player can look back at it. It works from the first position and the moves, so a reload keeps it.
+    const tale = !won && this.run.tale?.ms.length ? this.run.tale : null;
+    const why = h('p', { class: 'center why', role: 'status' }, tale ? 'Looking back at your battle…' : '');
+    let looking = false;
+    const show = btn('Show me', () => undefined, { off: true, id: 'showwhy' });
     const go = (): void => {
       shut();
     };
     const dawn = !won && o.how !== 'resign' && this.run.active.some((a) => a.id === 'l3');
-    const shut = modal(won ? 'Victory' : dawn ? 'Second Dawn' : 'Defeat', [h('p', { class: 'center' }, dawn ? how + ' But the sun comes up, and so does he. Fight this battle again with full health.' : how), h('div', { class: 'btns' }, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
+    const shut = modal(won ? 'Victory' : dawn ? 'Second Dawn' : 'Defeat', [h('p', { class: 'center' }, dawn ? how + ' But the sun comes up, and so does he. Fight this battle again with full health.' : how), tale && why, h('div', { class: 'btns' }, tale && show, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
       class: 'over ' + (won ? 'won' : 'lost'), close: false,
       onClose: () => {
-        endBattle(this.run, game.meta);
-        save();
-        this.close();
-        this.done();
+        if (!looking) this.leave();
       },
     });
+    if (tale)
+      void ask({ kind: 'review', tale }).then((r) => {
+        if (this.dead || !why.isConnected) return;
+        const v = r.out as Review | undefined;
+        why.textContent = v ? [endWords(v), v.turn ? (v.turn.sharp ? `It turned on turn ${v.turn.turn}.` : `Your costliest move was on turn ${v.turn.turn}.`) : 'No single move lost it. He wore you down.'].join(' ') : '';
+        if (!v?.turn) return show.remove();
+        show.disabled = false;
+        show.onclick = () => {
+          looking = true;
+          shut();
+          this.lookBack(v, positions(tale));
+        };
+      });
     document.getElementById('continue')?.focus();
+  }
+  private leave(): void {
+    endBattle(this.run, game.meta);
+    save();
+    this.close();
+    this.done();
+  }
+  /** Shows the move where the battle turned, a better one, what came of it, and the end. Nothing here is saved. */
+  private lookBack(v: Review, all: State[]): void {
+    const t = v.turn!;
+    const [before, then, end] = [all[t.at]!, all[t.next]!, all[all.length - 1]!];
+    const words = turnWords(t, before.N);
+    const steps: [string, State, string, number[]][] = [
+      ['Your move', before, words.did, [t.did.from, t.did.to]],
+      ['A better move', before, words.better, [t.better.from, t.better.to]],
+      ...(t.ended ? [] : [['What happened', then, words.then, []] as [string, State, string, number[]]]),
+      ['The end', end, t.ended ? `${words.then} ${endWords(v)}` : endWords(v), []],
+    ];
+    const draw = (at: number): void => {
+      const [, s, text, sq] = steps[at]!;
+      this.s = s;
+      this.busy = true;
+      this.settle();
+      const near = sq.filter((q) => q >= 0);
+      if (near.length) this.b.marks(near.map((q) => ({ sq: q, m: at ? 'hint' : 'sel' })));
+      this.message(`Turn ${Math.max(1, s.tn[0] + (s === end || s === then ? 0 : 1))}. ${text}`);
+      this.el.acts.replaceChildren(...steps.map(([n], i) => btn(n, () => draw(i), { class: 'ability' + (i === at ? ' on' : ''), id: 'look' + i })), btn('Continue', () => this.leave(), { class: 'gold ability', id: 'continue' }));
+      this.el.bar.replaceChildren();
+    };
+    this.onMenu = () => undefined;
+    draw(0);
   }
   private lessonEnd(won: boolean): void {
     const n = this.run.lesson;

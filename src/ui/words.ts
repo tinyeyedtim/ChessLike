@@ -1,8 +1,9 @@
 /** Plain names for things the rules engine reports, plus what the merchant says. */
 import { CARD } from '../data/cards';
 import { BOSSES, BUFF, UNDERBOSSES } from '../data/foes';
-import { UP } from '../data/upgrades';
-import type { Piece } from '../engine/types';
+import { PIECE_NAME, UP } from '../data/upgrades';
+import type { Review, Told, Turn } from '../engine/review';
+import type { Piece, PT } from '../engine/types';
 
 const OTHER: Record<string, string> = {
   tide: 'High Tide', winter: 'Deep Freeze', sudden: 'Sudden death', stale: 'Stalemate', clockwork: 'Wound Up', beggar: 'Nothing to Lose', moth: 'Flutter', jump: 'Double jump', frozen: 'No piece can move',
@@ -27,6 +28,30 @@ export function sortArmy(ps: readonly Piece[]): { special: Piece[]; lent: Piece[
   const special = ps.filter((p) => p.ups.length || pieceNotes({ ...p, lent: false }).length);
   const rest = ps.filter((p) => !special.includes(p));
   return { special, lent: rest.filter((p) => p.lent), plain: rest.filter((p) => !p.lent) };
+}
+
+export const squareName = (sq: number, N: number): string => String.fromCharCode(97 + (sq % N)) + (Math.floor(sq / N) + 1);
+const low = (t: PT): string => PIECE_NAME[t].toLowerCase();
+const list = (a: string[]): string => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]! : a[0] ?? '');
+const told = (m: Told, N: number): string =>
+  m.k === 'other' ? 'used an ability' : m.castle ? 'castled' : m.k === 'swap' ? `swapped your ${low(m.t)} with another piece`
+    : `moved your ${low(m.t)} to ${squareName(m.to, N)}${m.takes ? ` and took his ${low(m.takes)}` : ''}${m.promo ? ` and made it a ${low(m.promo)}` : ''}`;
+/** The turning point in plain words. */
+export function turnWords(t: Turn, N: number): { did: string; better: string; then: string } {
+  const b = t.better;
+  const way = b.k === 'other' ? 'Using an ability' : b.castle ? 'Castling' : b.k === 'swap' ? `Swapping your ${low(b.t)}` : b.takes ? `Taking his ${low(b.takes)} on ${squareName(b.to, N)} with your ${low(b.t)}` : `Your ${low(b.t)} to ${squareName(b.to, N)}`;
+  const cost = [t.lost.length ? `you lost your ${list(t.lost.map(low))}` : '', t.hurt ? `you took ${t.hurt} damage` : ''].filter(Boolean);
+  return {
+    did: `You ${told(t.did, N)}. ${t.sharp ? 'This is where it turned.' : 'This cost you the most.'}`,
+    better: way + (t.wins ? ' would have won the battle.' : ' was stronger.'),
+    then: cost.length ? `Right after, ${list(cost)}.` : 'Nothing was lost at once, but his position became much stronger.',
+  };
+}
+/** How the player's health went, over the whole battle. */
+export function endWords(v: Review): string {
+  const h = v.hurt;
+  const parts = [h.check ? `${h.check} health to checks` : '', h.sudden ? `${h.sudden} health to sudden death` : '', h.stale ? `${h.stale} health to stalemate` : '', h.other ? `${h.other} health to other damage` : ''].filter(Boolean);
+  return parts.length ? `You lost ${list(parts)}.` : 'You lost no health in this battle.';
 }
 
 export const MERCHANT: readonly (readonly string[])[] = [

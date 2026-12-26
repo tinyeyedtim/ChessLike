@@ -25,6 +25,8 @@ Last updated: 2026-12-26
 
 - **"Your upgrades" (2026-12-26):** a button by your own health with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
+- **Why did I lose (2026-12-26), saved but not on the web yet:** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 374 tests pass.
+
 ## On the web
 
 Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh`, only when the owner asks. Check it with `node tools/live.mjs`.
@@ -47,7 +49,7 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)
 
-`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `update.mjs` (a new version opens by itself, saves untouched), `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`, `hold.mjs` (the game still answers after holding a piece), `foe.mjs` (tapping enemy pieces and his page).
+`tools/play.mjs`, `popups.mjs`, `colors.mjs`, `lesson.mjs`, `offline.mjs`, `update.mjs` (a new version opens by itself, saves untouched), `mobiledata.mjs`, `reload.mjs`, `slow.mjs`, `icons.mjs`, `hold.mjs` (the game still answers after holding a piece), `foe.mjs` (tapping enemy pieces, his page and yours), `lost.mjs` (loses on purpose and looks back).
 
 ## How to continue
 

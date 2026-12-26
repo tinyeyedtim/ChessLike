@@ -8,6 +8,7 @@ import { make, sq } from '../engine/make';
 import { VAL } from '../engine/moves';
 import { Rng } from '../engine/rng';
 import type { PT, State } from '../engine/types';
+import type { Tale } from '../engine/review';
 import { currentMods, meets, planFoe, startBattle, type FoePlan, type Placement } from './battle';
 
 export interface Unit {
@@ -113,6 +114,8 @@ export class Run {
   place: Placement | null = null;
   state: State | null = null;
   undo: State | null = null;
+  /** This battle move by move, to look back at after a loss. */
+  tale: Tale | null = null;
   reward: Reward | null = null;
   shop: Shop | null = null;
   practice = false;
@@ -462,6 +465,7 @@ export function beginBattle(run: Run, place?: Placement): void {
   const { state, place: used } = startBattle(run, plan, place);
   run.place = used;
   run.state = state;
+  run.tale = { s: { ...state, ev: null }, ms: [] };
   run.undo = null;
   run.phase = 'battle';
 }

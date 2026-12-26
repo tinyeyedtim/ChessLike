@@ -217,3 +217,10 @@ Chosen by Claude while building, the owner may change them:
 - It sits on the player's own side, by their health, in setup and in the fight. It was first under "His upgrades"; the owner asked to move it the same day.
 - The page shows upgraded or changed pieces (frozen, on fire, named and so on), pieces lent by a card, cards in play with the battles left, and buffs in full. "Show me" selects the piece on the board.
 - Code: `myPage` in `src/ui/foe.ts`, `sortArmy` and `pieceNotes` in `src/ui/words.ts`. Checks: `tests/army.test.ts`, `tools/foe.mjs`.
+
+## Why did I lose (2026-12-26)
+
+- **Asked for by the owner:** they want to know why they lost and when it turned.
+- The battle is saved as its first position and its moves (`run.tale`). After a loss the computer plays it again and looks for the move that lowered your chances most. If the fight was already going badly, it names the costliest move instead.
+- It judges each move by what the player could see then, so fog gives nothing away (`src/engine/review.ts`, `tests/review.test.ts`).
+- Not after a win or in the lesson. Leaving the page ends the run as before.
