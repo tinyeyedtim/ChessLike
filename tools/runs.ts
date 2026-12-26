@@ -2,7 +2,7 @@
 import { appendFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { BUFFS } from '../src/data/foes';
-import { T } from '../src/data/tuning';
+import { ARMIES, T } from '../src/data/tuning';
 import { UPGRADES } from '../src/data/upgrades';
 import { Rng } from '../src/engine/rng';
 import type { PT } from '../src/engine/types';
@@ -11,6 +11,7 @@ import { keepLimit, newMeta, type Meta } from '../src/run/run';
 
 const e = process.env;
 /** TUNE tries other numbers without editing the game, for example TUNE='{"winHeal":3}'. */
+if (e.START) (ARMIES[0] as { pieces: string[] }).pieces = [...e.START];
 if (e.TUNE) Object.assign(T, JSON.parse(e.TUNE));
 /** A save as it might look after winning `leg - 1` runs: a mixed army, a few upgrades each, one buff per win. */
 export function metaAt(leg: number, seed: number): Meta {

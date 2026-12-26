@@ -228,3 +228,8 @@ Chosen by Claude while building, the owner may change them:
 ## Fixed: two pieces on one square (2026-12-26)
 
 - Seen once in about 5,000 test runs: a queen with Vanish, taken in passing through a card, came back on the square the pawn was landing on. Nothing can appear on a landing square now (`tests/landing.test.ts`).
+
+## Fixed: a battle that never ended (2026-12-26)
+
+- Royal Guard (`x14`) took all the damage out of every check, and each harmless check still reset the sudden death countdown, so checking could go on forever.
+- **Only a check that does damage resets the countdown now.** The help texts say so. Check: `tests/endless.test.ts`.

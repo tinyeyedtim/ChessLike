@@ -738,7 +738,8 @@ function resolveCheck(s: State, S: Side): void {
     if (s.skewer?.side === S) s.skewer = null;
     return;
   }
-  s.active = true;
+  // A check that does no damage doesn't hold off sudden death, or a battle could go on forever.
+  if (c.amt > 0) s.active = true;
   log(s, { e: 'check', side: D, by: c.by.map((p) => p.id), kings: c.kings.map((k) => k.id) });
   if (s.fog[D]) {
     s.fog[D] = false;

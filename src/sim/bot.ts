@@ -48,7 +48,13 @@ const cardValue = (run: Run, id: string): number => {
   return v;
 };
 
+/** One battle, for measuring. */
+export interface Fought { b: number; first: number; hp: number; fhp: number; win: number }
 export interface RunResult {
+  /** Per battle: [points, pieces] of the player and of the enemy at the start. */
+  gap: number[][][];
+  log: Fought[];
+  foe: (Run['foe'] & { act: number }) | null;
   won: boolean;
   battle: number;
   hp: number[];
@@ -70,7 +76,7 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
     : undefined;
   const offer = buffOffer(meta, r);
   const run = newRun(meta, { diff, army: r.pick(meta.armies), keep, buff: offer.length ? r.pick(offer) : null, seed });
-  const res: RunResult = { won: false, battle: 0, hp: [], used: [], offered: [], bought: [], who: '', how: '', turns: [], money: 0, kits: {} };
+  const res: RunResult = { won: false, battle: 0, hp: [], used: [], offered: [], bought: [], who: '', how: '', turns: [], money: 0, kits: {}, gap: [], log: [], foe: null };
   let guard = 0;
   const sizes: number[] = ((res as unknown as { sizes: number[] }).sizes = []);
   while (run.phase !== 'over' && run.phase !== 'won') {
@@ -95,12 +101,15 @@ export function botRun(meta: Meta, seed: number, o: BotOptions, diff = 1): { run
           i = Math.min(i, run.hand.length);
         }
         beginBattle(run);
+        res.gap.push([0, 1].map((d) => run.state!.ps.filter((p) => p.side === d && p.t !== 'k')).map((l) => [l.reduce((n, p) => n + VAL[p.t], 0), l.length]));
         break;
       }
       case 'battle': {
         const who = run.foe!.who || 'normal';
+        res.foe = { ...run.foe!, act: run.active.length }; const b0 = { b: run.battle, first: run.state!.turn, hp: run.state!.hp[0], fhp: run.state!.hp[1], win: 0 }; res.log.push(b0);
         const end = playBattle(run.state!, o, run.battle, r, run.leg, run.diff);
         run.state = end;
+        b0.win = end.over!.win === 0 ? 1 : 0;
         res.turns.push(end.tn[0]);
         endBattle(run, meta);
         res.hp.push(run.hp);

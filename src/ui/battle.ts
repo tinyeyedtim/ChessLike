@@ -308,7 +308,7 @@ export class Battle {
     const calm = calmLeft(s);
     this.el.bar.replaceChildren(
       h('span', { class: 'turn', title: `Battle ${run.battle} of ${T.lastBattle}` }, run.lesson ? `Lesson ${run.lesson} of ${LESSONS.length}` : `Turn ${Math.min(s.tn[0], s.tn[1]) + 1}`),
-      h('span', { class: 'calm' + (calm <= 2 ? ' hot' : ''), title: `After ${SUDDEN_AFTER} quiet turns, both kings lose 1 health every turn until someone checks, captures or moves a pawn.` }, icon('hourglass'), calm ? `Sudden death in ${calm}` : 'Sudden death'),
+      h('span', { class: 'calm' + (calm <= 2 ? ' hot' : ''), title: `After ${SUDDEN_AFTER} quiet turns, both kings lose 1 health every turn until someone does damage with a check, captures or moves a pawn.` }, icon('hourglass'), calm ? `Sudden death in ${calm}` : 'Sudden death'),
       this.dangerBtn(),
       this.b.zoom > 1 ? btn(icon('zoom'), () => { this.b.setZoom(1, 0, 0); this.hud(); }, { class: 'round', title: 'Show the whole board' }) : '',
       btn('☰', () => this.menu(), { class: 'round', title: 'Menu' }));

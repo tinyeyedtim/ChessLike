@@ -29,7 +29,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     title: 'Fog', hp: 2, fog: true,
     say: 'Fog hides his half. Your pieces light up the squares they can reach. Find his king and check him.',
-    done: 'Finding his king lifts the fog. One last thing: if 5 turns pass with no check, capture or pawn move, both kings lose 1 health every turn. So don’t wait around.',
+    done: 'Finding his king lifts the fog. One last thing: if 5 turns pass with no damage from a check, no capture and no pawn move, both kings lose 1 health every turn. So don’t wait around.',
     mine: [['k', 'e1'], ['r', 'c1'], ['p', 'e2']], his: [['k', 'b6'], ['p', 'e5']],
   },
 ];

@@ -25,7 +25,7 @@ Last updated: 2026-12-26
 
 - **"Your upgrades" (2026-12-26):** a button by your own health with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
-- **Why did I lose (2026-12-26), saved but not on the web yet:** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 375 tests pass.
+- **Why did I lose (2026-12-26):** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 377 tests pass.
 
 ## On the web
 
@@ -33,7 +33,7 @@ Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh to
 
 ## Next
 
-The owner tests on a computer and a real phone. Then: fix what they find and tune the difficulty from their results.
+"Next: fair armies and upgrades to run 10" in PLAN.md. The owner is still discussing it: **don't start until they say so.**
 
 ## Measured difficulty (simple computer player on King, 2026-12-24)
 
@@ -43,8 +43,8 @@ The owner tests on a computer and a real phone. Then: fix what they find and tun
 
 ## Known problems
 
-- Runs 8 to 10 may be too hard. No test player has won run 10 yet.
-- Never tried on a real phone: speed, heat, sound and touch.
+- Late runs are not measured fairly. The old numbers for runs 7 to 10 used a made-up army. Armies built by real play end up as only queens and rooks with 3 upgrades each by run 6, and the enemy never has more than 2 queens. The next plan fixes this.
+- Real phone: the owner plays and tests on theirs and says it plays well (2026-12-26). Don't bring it up again unless they do.
 - Money and card strength were not measured card by card.
 
 ## Browser checks (start `node tools/serve.mjs quiet` first)
