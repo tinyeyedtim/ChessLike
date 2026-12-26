@@ -87,4 +87,19 @@ All agreed with the owner. The numbers are in `src/data/tuning.ts`, the upgrades
 - [x] Up to 5 upgrades per piece, spaced to run 10. Enemy upgrades grow with the player's.
 - [x] Runs 1 to 3 eased.
 - [x] Tested on both difficulties and in three browsers.
-- [ ] The owner plays it. Then decide: ease runs 3 to 10 on Squire? 43 more upgrades (to 20 per piece)?
+- [x] First turn is one move for both sides. Published.
+
+# Next time (written 2026-12-26)
+
+Everything agreed so far is built and live. Steps 2 to 4 are suggestions: the owner has not said yes to them yet.
+
+1. [ ] **Ask the owner how it plays.** Mainly: how did Squire runs 2 and 3 feel? Did the upgrades surprise? Does one move on the first turn feel fair? Their answers beat the numbers below.
+2. [ ] **Make Squire climb more gently after run 1.** The simple computer player wins run 1 46%, run 2 34%, run 3 13%, run 5 6%. The owner's aim: most players reach runs 2 and 3 with ease, then it gets harder.
+   - First measure Squire runs 1 to 5 and King run 1 again: runs 2 and 7 to 10 are from before the last changes, and nothing was measured since the first turn became one move.
+   - Then ease the final boss (battle 10) in runs 2 to 5: win rate 56% in run 3, 25% in run 5. `ease` in `src/data/tuning.ts` only covers runs 1 to 3.
+   - Then battle 7, the next hardest.
+   - Not by making the enemy dumber, passive or running from checks. King stays hard.
+3. [ ] **Check the late runs** (7 to 10) with more battles per run. They rest on only 27 to 53 runs each.
+4. [ ] **More upgrades:** 43 more would make 20 per piece. Only if the owner still wants them after playing. Show the list first, as before.
+
+After each step: test, update the notes, commit, publish, check the live site.

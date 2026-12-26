@@ -31,11 +31,11 @@ Last updated: 2026-12-26
 
 ## On the web
 
-Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh`, only when the owner asks. Check it with `node tools/live.mjs`.
+Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh tools/publish.sh` when work is finished and tested (the owner's rule, so they can test on their phone). Check it with `node tools/live.mjs`.
 
 ## Next
 
-The owner plays the new rules (see PLAN.md, "Fair armies and upgrades to run 10"). Then tune, and maybe add more upgrades.
+See PLAN.md, "Next time". Start by asking the owner how the new rules play, above all Squire runs 2 and 3.
 
 ## Measured difficulty (simple computer player, new rules, 2026-12-26)
 
