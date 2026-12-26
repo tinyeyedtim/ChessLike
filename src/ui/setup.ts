@@ -10,7 +10,7 @@ import { cardEl, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } fr
 import { battleMusic, dressBattle, fitBoard, theBoard } from './battle';
 import type { Mark } from './board';
 import { $, btn, h, modal, toast, wait } from './dom';
-import { foePage, looks, myPage } from './foe';
+import { foeBtn, foePage, myBtn, myPage } from './foe';
 import { icon } from './icons';
 import { sfx } from './audio';
 import { game, save } from './store';
@@ -255,8 +255,7 @@ export class Setup {
     const set = f.who || 'dark';
     this.top.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : secret ? 'Unknown' : 'The enemy'), hearts(f.hp, f.hp))),
-      h('div', { class: 'chips' }, looks(() => foePage({ who: f.who, secret, cards: mods, more: more > 0 || (f.kind === 'boss' && !scout), pieces: null, fog: f.fog }),
-        () => myPage(run, this.ps, this.picking ? undefined : (p) => { this.sel = this.field[p.id - 1]?.key ?? ''; this.marks(); })),
+      h('div', { class: 'chips' }, foeBtn(() => foePage({ who: f.who, secret, cards: mods, more: more > 0 || (f.kind === 'boss' && !scout), pieces: null, fog: f.fog })),
         boss ? h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)]) } }, boss.trait) : '',
         mods.map((m) => h('button', { type: 'button', class: 'chip ' + CARD[m]!.tier, on: { click: () => readCard(m) } }, CARD[m]!.name)),
         f.stacked ? h('span', { class: 'chip' }, 'Stacked: stronger, pays double') : f.rich ? h('span', { class: 'chip' }, icon('coin'), 'Rich: pays double') : '', f.walls ? h('span', { class: 'chip' }, icon('wall'), 'Walls') : '',
@@ -280,7 +279,7 @@ export class Setup {
     });
     this.side.replaceChildren(
       h('div', { class: 'setuphead' }, h('div', { class: 'who' }, hearts(run.hp, maxHp(run)), h('span', { class: 'money' }, icon('coin'), '$' + run.money)), h('div', { class: 'btns' }, btn('☰', () => this.onMenu(), { class: 'round', title: 'Menu' }), btn('Fight', () => this.start(), { class: 'gold big', id: 'fight' }))),
-      h('p', { class: 'dim tipline' }, this.picking ? (CARD[this.picking.copy ?? this.picking.id]!.pick === 'pawn' ? 'Tap one of your pawns.' : 'Tap a marked square.') : 'Move your pieces where you want them. Tap a card to read or play it.'),
+      h('div', { class: 'myrow' }, myBtn(() => myPage(run, this.ps, this.picking ? undefined : (p) => { this.sel = this.field[p.id - 1]?.key ?? ''; this.marks(); })), h('p', { class: 'dim tipline' }, this.picking ? (CARD[this.picking.copy ?? this.picking.id]!.pick === 'pawn' ? 'Tap one of your pawns.' : 'Tap a marked square.') : 'Move your pieces where you want them. Tap a card to read or play it.')),
       h('div', { class: 'cardrow' }, h('h3', null, `Your cards ${cardCount(run)}/${handLimit(run)}` + (active.length ? `, ${run.active.length} of ${slotLimit(run)} in play` : '')), h('div', { class: 'strip' }, active, hand.length || active.length ? hand : h('p', { class: 'dim' }, 'No cards waiting. You’ll find some along the way.'))));
   }
   private cardMenu(i: number): void {

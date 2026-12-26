@@ -14,7 +14,7 @@ import { danger, drive, music, sfx } from './audio';
 import { hearts, mySet, pimg, readCard, readPiece } from './bits';
 import { BoardView, bossPalette, flushTweens, INK, PLAIN, underPalette, type Mark, type SetName } from './board';
 import { $, btn, h, hold, modal, say, toast, wait } from './dom';
-import { foePage, HIS, looks, myPage } from './foe';
+import { foeBtn, foePage, HIS, myBtn, myPage } from './foe';
 import { icon } from './icons';
 import { lookAgainst } from './paint';
 import { flood, sceneReady, setScene } from './stage';
@@ -270,11 +270,11 @@ export class Battle {
     const takenIds = s.dead.filter((p) => p.side === 1).map((p) => p.t);
     this.el.foe.replaceChildren(
       h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
-      h('div', { class: 'chips' }, looks(() => this.army(), () => this.mineArmy()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
+      h('div', { class: 'chips' }, foeBtn(() => this.army()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
         f.mods.map((m) => chip(m)), f.stacked && h('span', { class: 'chip' }, 'Stacked: pays double'), f.rich && !f.stacked && h('span', { class: 'chip' }, icon('coin'), 'Rich'), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
     this.el.me.replaceChildren(
       h('div', { class: 'who' }, pimg('k', mySet(), 'face'), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
-      h('div', { class: 'chips' }, run.active.map((a) => chip(a.copy ?? a.id, a.left ? ` (${a.left})` : '')), run.buffs.length > 0 && h('span', { class: 'chip' }, `${run.buffs.length} buff${run.buffs.length > 1 ? 's' : ''}`)));
+      h('div', { class: 'chips' }, myBtn(() => this.mineArmy()), run.active.map((a) => chip(a.copy ?? a.id, a.left ? ` (${a.left})` : '')), run.buffs.length > 0 && h('span', { class: 'chip' }, `${run.buffs.length} buff${run.buffs.length > 1 ? 's' : ''}`)));
     // Abilities
     const acts: HTMLElement[] = [];
     if (s.turn === 0 && !s.over && !this.busy) {

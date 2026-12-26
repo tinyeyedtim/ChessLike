@@ -25,8 +25,6 @@ export interface FoeInfo {
 }
 export const foeBtn = (f: () => void): HTMLElement => h('button', { type: 'button', class: 'chip foebtn', id: 'foebtn', on: { click: f } }, icon('eye'), 'His upgrades');
 export const myBtn = (f: () => void): HTMLElement => h('button', { type: 'button', class: 'chip foebtn', id: 'mybtn', on: { click: f } }, icon('eye'), 'Your upgrades');
-/** The two buttons, one under the other. */
-export const looks = (his: () => void, mine: () => void): HTMLElement => h('div', { class: 'looks' }, foeBtn(his), myBtn(mine));
 
 const tally = (ps: readonly Piece[]): string => (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => [t, ps.filter((p) => p.t === t).length] as const).filter(([, n]) => n)
   .map(([t, n]) => (n > 1 ? `${n} ${PIECE_NAME[t].toLowerCase()}s` : PIECE_NAME[t].toLowerCase())).join(', ');

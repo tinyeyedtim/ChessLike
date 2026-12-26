@@ -214,6 +214,6 @@ Chosen by Claude while building, the owner may change them:
 ## Your upgrades (2026-12-26)
 
 - **Asked for by the owner:** a "Your upgrades" button like "His upgrades", so players can check their own army.
-- It sits right under "His upgrades", in setup and in the fight. On small upright phones the two are side by side, so the board stays big.
+- It sits on the player's own side, by their health, in setup and in the fight. It was first under "His upgrades"; the owner asked to move it the same day.
 - The page shows upgraded or changed pieces (frozen, on fire, named and so on), pieces lent by a card, cards in play with the battles left, and buffs in full. "Show me" selects the piece on the board.
 - Code: `myPage` in `src/ui/foe.ts`, `sortArmy` and `pieceNotes` in `src/ui/words.ts`. Checks: `tests/army.test.ts`, `tools/foe.mjs`.

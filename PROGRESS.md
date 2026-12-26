@@ -23,7 +23,7 @@ Last updated: 2026-12-26
 
 - **Updates by itself (2026-12-25):** a new version opens the next time the game is opened, with no question, and saves stay as they are.
 
-- **"Your upgrades" (2026-12-26):** a button under "His upgrades" with your own upgraded pieces, cards in play and buffs. 369 tests pass.
+- **"Your upgrades" (2026-12-26):** a button by your own health with your own upgraded pieces, cards in play and buffs. 369 tests pass.
 
 ## On the web
 
