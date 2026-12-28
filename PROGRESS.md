@@ -6,7 +6,7 @@ How the look works: art comes from `tools/art` (`node tools/art/render.mjs <grou
 
 Idea for later, not asked for yet: a short comic page between battles that tells the story of the run.
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 
 ## Done
 
@@ -34,6 +34,7 @@ Last updated: 2026-12-26
 - **Why did I lose (2026-12-26):** the defeat page says what took your health and on which turn it went wrong. "Show me" shows that move, a better one, what followed and the end. 377 tests pass.
 - **New armies, rewards and upgrades (2026-12-26):** 77 upgrades with rarity and stacking, piece limits, one reward per win, 3 shops, eased first runs. 451 tests pass.
 - **First turn is one move (2026-12-26):** powers that move twice work from turn 2, for both sides. 453 tests pass. `tools/firstturn.mjs` checks the gray button.
+- **Comic book rework (2026-12-28):** every piece, face, place, card, shop and menu redrawn, comic moments for every underboss and boss, and a minimal cover (name, faded dark king, burning city). Music and difficulty unchanged. 454 tests pass. Checked in Chromium, Firefox and WebKit, offline, and on the live site.
 
 ## On the web
 
@@ -41,7 +42,8 @@ Play: https://tinyeyedtim.github.io/ChessLike/. Upload a new version with `sh to
 
 ## Next
 
-See PLAN.md, "Next time". Start by asking the owner how the new rules play, above all Squire runs 2 and 3.
+1. Ask the owner about the new look: do blood stains make the board hard to read, and are the dark matches dark enough? (Stains, fog and board colors are in `src/ui/board.ts`.)
+2. Then PLAN.md, "Next time": how the rules play, above all Squire runs 2 and 3. The owner said on 2026-12-27 that they want no difficulty changes for now, so ask before changing any.
 
 ## Measured difficulty (simple computer player, new rules, 2026-12-26)
 
