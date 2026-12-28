@@ -65,19 +65,19 @@ export async function dressBattle(run: Run, revealed: boolean): Promise<void> {
   const b = theBoard();
   const unknown = f.kind === 'boss' && !run.bossKnown && !revealed;
   const step = Math.min(0.55, ((run.battle - 1) / 10) * 0.35 + (run.leg - 1) * 0.03);
-  const me = async (): Promise<SetName> => ({ set: await lookAgainst(f.kind === 'normal' || unknown ? 'dark' : f.who), inkToo: true });
+  const me = async (): Promise<SetName> => ({ set: await lookAgainst(f.kind === 'normal' || unknown ? 'dark' : f.who), inkToo: false });
   if (f.kind === 'boss' && !unknown) {
     const boss = BOSSES.find((x) => x.id === f.who)!;
     const c = !f.fog || revealed ? 1 : 0;
     void setScene('boss-' + f.who, { color: c });
-    await b.setup(run.N, INK, bossPalette(boss.colors), c, [await me(), { set: f.who, inkToo: true }], [c || 0.15, c]);
+    await b.setup(run.N, INK, bossPalette(boss.colors), c, [await me(), { set: f.who, inkToo: false }], [c || 0.15, c]);
   } else if (f.kind === 'underboss') {
     const u = UNDERBOSSES.find((x) => x.id === f.who)!;
     void setScene('under' + (UNDERBOSSES.indexOf(u) % 3), { color: 0, tint: u.color });
     await b.setup(run.N, INK, underPalette(u.color), 1, [await me(), { set: f.who, inkToo: false }], [0.45 + step, 1]);
   } else {
     void setScene('desk' + ((run.battle + run.leg) % 3), { color: step });
-    await b.setup(run.N, INK, PLAIN, step, [await me(), { set: 'dark', inkToo: true }], [Math.min(1, 0.2 + step * 1.4), step]);
+    await b.setup(run.N, INK, PLAIN, step, [await me(), { set: 'dark', inkToo: false }], [Math.min(1, 0.2 + step * 1.4), step]);
   }
 }
 export function battleMusic(run: Run, s: State | null): void {

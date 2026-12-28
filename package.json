@@ -13,9 +13,12 @@
   },
   "dependencies": {
     "@fontsource/almendra": "^5.3.1",
+    "@fontsource/anton": "^6.0.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/comic-neue": "^6.0.0",
     "@fontsource/grenze": "^5.3.1",
     "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/sedgwick-ave-display": "^6.0.1",
     "@fontsource/uncial-antiqua": "^5.3.1",
     "pixi.js": "^8.24.0"
   },

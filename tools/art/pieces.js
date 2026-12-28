@@ -1,4 +1,7 @@
-import { Art, canvas, dark, finish, light, mix, wobble } from './kit.js';
+import { Art, canvas, dark, finish, light, mix, punch, BLACK } from './kit.js';
+import { Bold, FOE, HERO, outline, RED } from './lib/bold.js';
+import { Sketch } from './lib/sketch.js';
+import { shapeOf } from './lib/more.js';
 
 export const PW = 320, PH = 440, FLOOR = 414;
 const SETS = {
@@ -42,91 +45,20 @@ function stand(a, S, pts, o = {}) {
   if (o.robe !== false) robe(a, S, o.r1 ?? 66, 52, o.r2 ?? 32, o.h2 ?? 108, o.color);
   band(a, S, 72, 48, 9);
 }
-export const PIECES = {
-  p(a, S) {
-    stand(a, S, [[70, 50, 1], [26, 142], [26, 150]], { h2: 104, r2: 33 });
-    a.shape(turned([[30, 146], [48, 152], [48, 162], [28, 168]]), vol(a, S, 48), { ink: 3.6 });
-    a.shape(ell(PW / 2, 206, 44, 44), a.rad(PW / 2 - 15, FLOOR - 222, 66, S.hi, S.base, S.mid, S.low), { ink: 4.5 });
-    a.shape(`M${PW / 2 - 42},${FLOOR - 196}q42,20 84,0v-10q-42,20 -84,0Z`, S.trim, { ink: 2, spot: S.spot });
-  },
-  b(a, S) {
-    stand(a, S, [[68, 52, 1], [25, 184], [25, 192]], { h2: 132, r2: 32 });
-    band(a, S, 27, 176, 8);
-    a.shape(turned([[30, 188], [50, 194], [50, 205], [30, 212]]), vol(a, S, 50), { ink: 3.6 });
-    const cx = PW / 2, t = FLOOR - 318;
-    const head = a.shape(`M${cx - 26},${FLOOR - 210}C${cx - 66},${FLOOR - 250} ${cx - 34},${FLOOR - 290} ${cx},${t}C${cx + 34},${FLOOR - 290} ${cx + 66},${FLOOR - 250} ${cx + 26},${FLOOR - 210}Z`, a.rad(cx - 16, FLOOR - 262, 78, S.hi, S.base, S.mid, S.low), { ink: 4.5 });
-    a.shade(head, (c) => { c.fillStyle = S.robe; c.globalAlpha = 0.85; c.fillRect(cx - 7, t, 14, 110); c.fillRect(cx - 60, FLOOR - 240, 120, 14); });
-    a.stroke(`M${cx - 45},${FLOOR - 240}q45,12 90,0M${cx - 46},${FLOOR - 227}q46,12 92,0`, 2);
-    a.stroke(`M${cx + 6},${FLOOR - 296}L${cx + 36},${FLOOR - 254}`, 8);
-    a.shape(ell(cx, 325, 11, 11), S.trim, { ink: 3.4, spot: S.spot });
-  },
-  r(a, S) {
-    stand(a, S, [[72, 50, 1], [46, 150], [46, 160]], { h2: 112, r2: 50 });
-    band(a, S, 48, 146, 9);
-    a.shape(turned([[48, 158], [66, 170], [66, 232], [66, 246]]), vol(a, S, 68), { ink: 4.5 });
-    const y = FLOOR - 246, x = PW / 2;
-    for (const [i, w] of [[-66, 30], [-19, 38], [36, 30]]) a.shape(`M${x + i},${y + 4}v-34h${w}v34Z`, a.lin(x - 66, 0, x + 66, 0, S.base, S.hi, S.mid, S.low), { ink: 4 });
-    a.stroke(`M${x - 66},${y + 10}q66,12 132,0M${x - 60},${y + 34}h40M${x - 8},${y + 40}h38M${x - 34},${y + 56}h36M${x + 24},${y + 60}h34`, 2.2);
-    a.shape(`M${x - 11},${y + 66}v-20a11,13 0 0 1 22,0v20Z`, S.low, { ink: 2.6 });
-    a.stroke(`M${x - 40},${FLOOR - 128}h26M${x + 6},${FLOOR - 122}h30`, 2);
-  },
-  n(a, S) {
-    stand(a, S, [[70, 50, 1], [50, 96], [50, 104]], { h2: 88, r2: 50, r1: 66 });
-    band(a, S, 54, 92, 10);
-    const y = FLOOR;
-    const h = a.shape(`M104,${y - 98}C92,${y - 168} 98,${y - 236} 142,${y - 278}L136,${y - 312}L164,${y - 292}L184,${y - 316}L190,${y - 280}C222,${y - 262} 240,${y - 226} 254,${y - 194}C262,${y - 176} 254,${y - 160} 238,${y - 158}C226,${y - 156} 218,${y - 164} 208,${y - 168}C196,${y - 172} 186,${y - 170} 176,${y - 164}C190,${y - 146} 206,${y - 128} 212,${y - 98}Q158,${y - 86} 104,${y - 98}Z`,
-      a.lin(92, 0, 256, 0, [0, S.mid], [0.28, S.hi], [0.6, S.base], [1, S.mid]), { ink: 5 });
-    a.shade(h, (c) => { c.fillStyle = a.rad(210, y - 110, 90, S.low, S.mid + '00'); c.globalAlpha = 0.7; c.fillRect(80, y - 330, 200, 240); });
-    // Mane
-    a.shape(`M136,${y - 300}C96,${y - 270} 76,${y - 210} 84,${y - 100}L106,${y - 98}C98,${y - 160} 108,${y - 226} 150,${y - 276}Z`, S.robe, { ink: 3.6 });
-    for (let i = 0; i < 7; i++) a.stroke(`M${84 + i * i * 0.9},${y - 118 - i * 25}q12,-4 22,-14`, 2.4);
-    a.shape(ell(196, 234, 7.5, 9), S.low, { ink: 2.6 });
-    a.shape(ell(198.5, 237, 2.4, 2.8), S.hi, { ink: 0 });
-    a.stroke(`M182,${y - 254}q14,-10 26,0`, 3);
-    a.stroke(`M238,${y - 184}q8,4 6,10M212,${y - 168}q18,-2 30,-6`, 3);
-    // Bridle
-    a.shape(`M166,${y - 262}L178,${y - 168}L188,${y - 170}L176,${y - 266}Z`, S.trim, { ink: 2.2, spot: S.spot });
-    a.shape(`M214,${y - 226}L202,${y - 170}L212,${y - 167}L224,${y - 218}Z`, S.trim, { ink: 2.2, spot: S.spot });
-    a.stroke(`M124,${y - 120}q34,12 74,2M118,${y - 150}q22,12 56,2`, 2.2);
-  },
-  q(a, S) {
-    stand(a, S, [[68, 52, 1], [27, 216], [27, 224]], { h2: 156, r2: 32 });
-    band(a, S, 30, 206, 9);
-    a.shape(turned([[32, 220], [52, 227], [52, 238], [34, 245]]), vol(a, S, 52), { ink: 3.6 });
-    const x = PW / 2, y = FLOOR;
-    const c = a.shape(`M${x - 32},${y - 243}C${x - 36},${y - 270} ${x - 52},${y - 296} ${x - 66},${y - 326}L${x - 36},${y - 304}L${x - 30},${y - 338}L${x},${y - 308}L${x + 30},${y - 338}L${x + 36},${y - 304}L${x + 66},${y - 326}C${x + 52},${y - 296} ${x + 36},${y - 270} ${x + 32},${y - 243}Z`, a.lin(x - 60, 0, x + 60, 0, S.mid, S.hi, S.base, S.mid, S.low), { ink: 4.5 });
-    a.shade(c, (g) => { g.fillStyle = S.robe; g.globalAlpha = 0.8; g.fillRect(x - 60, y - 272, 120, 17); });
-    a.stroke(`M${x - 43},${y - 272}q43,12 86,0M${x - 37},${y - 255}q37,11 74,0`, 2.2);
-    for (const [dx, h] of [[-66, 330], [-30, 343], [30, 343], [66, 330]]) a.shape(ell(x + dx, h, 8.5, 8.5), S.trim, { ink: 3, spot: S.spot });
-    a.shape(ell(x, 322, 13, 13), a.rad(x - 4, y - 326, 16, light(S.trim, 0.6), S.trim, S.trimLow), { ink: 3.4, spot: S.spot });
-  },
-  k(a, S) {
-    stand(a, S, [[72, 52, 1], [31, 220], [31, 228]], { h2: 156, r2: 37 });
-    band(a, S, 34, 210, 10);
-    a.shape(turned([[36, 224], [57, 231], [57, 243], [38, 250]]), vol(a, S, 57), { ink: 3.6 });
-    const x = PW / 2, y = FLOOR;
-    const c = a.shape(`M${x - 36},${y - 248}L${x - 56},${y - 318}Q${x},${y - 296} ${x + 56},${y - 318}L${x + 36},${y - 248}Q${x},${y - 238} ${x - 36},${y - 248}Z`, a.lin(x - 56, 0, x + 56, 0, S.mid, S.hi, S.base, S.mid, S.low), { ink: 4.5 });
-    a.shade(c, (g) => { g.fillStyle = S.robe; g.globalAlpha = 0.8; for (const i of [-36, 0, 36]) { g.beginPath(); g.moveTo(x + i * 0.75, y - 246); g.lineTo(x + i * 1.2 - 8, y - 310); g.lineTo(x + i * 1.2 + 8, y - 310); g.fill(); } });
-    a.shape(`M${x - 56},${y - 318}Q${x},${y - 350} ${x + 56},${y - 318}Q${x},${y - 297} ${x - 56},${y - 318}Z`, S.trim, { ink: 3.6, spot: S.spot });
-    a.shape(`M${x - 7},${y - 332}V${y - 354}H${x - 21}V${y - 369}H${x - 7}V${y - 386}H${x + 7}V${y - 369}H${x + 21}V${y - 354}H${x + 7}V${y - 332}Z`, a.lin(x - 20, 0, x + 20, 0, light(S.trim, 0.5), S.trim, S.trimLow), { ink: 3.8, spot: S.spot });
-  },
-};
+/** Turns the short color list of a set into the materials the piece shapes ask for. */
+function materials(S) {
+  const foe = S.low === SETS.dark.low || S.foe, P = { ...(foe ? FOE : HERO), hole: [BLACK, BLACK] }, D = foe ? SETS.dark : SETS.light, two = (c, d) => [punch(c, 0.8), punch(d, 0.8)];
+  if (S.base !== D.base) { P.body = two(mix(S.base, S.hi, S.foe ? 0.12 : 0.55), S.mid); P.fur = two(S.hi, S.base); P.wood = two(mix(S.robe, '#5a3418', 0.5), '#2a140a'); }
+  if (S.robe !== D.robe) P.cloth = two(S.robe, dark(S.robe, 0.5));
+  if (S.trim !== D.trim) { P.gold = two(S.trim, dark(S.trim, 0.5)); P.pearl = two(light(S.trim, 0.6), S.trim); P.gem = two(S.gem ?? S.robe, dark(S.gem ?? S.robe, 0.5)); P.trim = P.gem; }
+  return [P, foe ? 'dark' : 'light'];
+}
+export const PIECES = Object.fromEntries([...'pnbrqk'].map((t) => [t, (a, S) => { const [P, side] = materials(S); if (a.sketch) { const R = new Sketch(a.paint, side, { over: 0, seed: t.charCodeAt(0), tints: Object.fromEntries(Object.entries(P).filter(([k]) => !['hole', 'eye'].includes(k) && !(k === 'body' && S.base === (side === 'dark' ? SETS.dark : SETS.light).base)).map(([k, [c]]) => [k, c])) }); return shapeOf(S.army, t)(R); } const R = new Bold(a.paint, side, { w: 1.15, split: 0.12, seed: t.charCodeAt(0) }); R.P = P; if (S.rim) R.rim = S.rim; shapeOf(S.army, t)(R); }]));
 
-/** Adds the paper edge of a cut-out. */
-export function cutout(img, edge = 6, color = '#efe6d0') {
-  const c = canvas(img.width, img.height), x = c.getContext('2d'), m = canvas(img.width, img.height), y = m.getContext('2d');
-  for (let i = 0; i < 28; i++) y.drawImage(img, Math.cos((i / 28) * 6.283) * edge, Math.sin((i / 28) * 6.283) * edge);
-  y.globalCompositeOperation = 'source-in'; y.fillStyle = color; y.fillRect(0, 0, m.width, m.height);
-  x.drawImage(wobble(m, 1.6, 9, 4), 0, 0); x.drawImage(img, 0, 0);
-  return c;
-}
-export const PIECE_FINISH = { brush: { sizes: [13, 7, 3.6], gap: 0.8, jitter: 15 }, hatch: { gap: 5.5, k: 0.75 }, gray: { lift: 0.05 }, wobble: 1.5, wobbleScale: 22 };
+/** A cut-out with a black line and then a bright one: white for the player, red for the enemy. */
+export const cutout = (img, side, k = 1) => outline(outline(img, 2 * k, BLACK), 3.6 * k, side === 'dark' ? RED : '#ffffff');
 export function piece(t, side, draw, own) {
-  const S = own ?? SETS[side], a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0));
-  a.ink = S.ink;
-  (draw ?? PIECES[t])(a, S);
-  const f = finish(a, { ...PIECE_FINISH, gray: { lift: side === 'dark' ? 0.02 : 0.1 } });
-  const edge = side === 'dark' ? '#d8cfba' : '#fdf8ea';
-  return { ink: cutout(f.ink, 5, edge), color: cutout(f.color, 5, edge), spot: S.spot ? f.spot : null };
+  const S = own ?? SETS[side], make = (pen) => { const a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0)); a.split = 0.42; a.bigAt = 9; if (pen) a.inPencil(); (draw ?? PIECES[t])(a, S); return a.paint.canvas; };
+  return { get ink() { return outline(outline(make(1), 1.2, '#2c2a32'), 3, side === 'dark' ? '#3a3036' : '#fffdf6'); }, get color() { return cutout(make(), side); } };
 }
-export { SETS, turned, ell, band, robe, stand, vol, mix };
+export { materials, SETS, turned, ell, band, robe, stand, vol, mix };

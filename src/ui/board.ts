@@ -362,7 +362,7 @@ export class BoardView {
   private fx = new Container();
   private glows = new Container();
   shown = new Map<number, Shown>();
-  sets: [SetName, SetName] = [{ set: 'light', inkToo: true }, { set: 'dark', inkToo: true }];
+  sets: [SetName, SetName] = [{ set: 'light', inkToo: false }, { set: 'dark', inkToo: false }];
   /** How much color each side shows. */
   color: [number, number] = [0, 0];
   private T = 0;

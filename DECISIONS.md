@@ -259,3 +259,20 @@ Chosen by Claude while building, the owner may change them:
 
 - **Checkmate on turn 1:** the check for fair starts didn't look at turns with two moves (Double Jump and others). First turns are now one move (`tests/journey.test.ts`, `tests/rules.test.ts`).
 - An underboss could offer a piece the pawn rule then refused, if you had just lost one. Who may join is now decided after that (`tests/rewards.test.ts`).
+
+## The comic book look (2026-12-27)
+
+The owner saw 13 example pictures and approved 1 to 4 and 11 to 13: "exactly what we want. Let's do a full rework of the games art style with this direction, from cards, to the menus to the pieces to the normal battles and the boss battles. We need more comic book moments for the boss battles." This replaces everything under "Look" about manuscripts, parchment, gray battles and no armored figures.
+
+- **Bold and bright like a comic book.** Saturated color, heavy black shadow with a feathered edge, light from the left, halftone dots, thick outlines, white-edged panels. Never cute, candy or childish. Characters are our own.
+- **Normal battles are in full color** from the first move: a cream and blue board in a city under attack. No more gray battles.
+- **Pencil means not inked yet.** What fog hides is an unfinished pencil page. A boss who hides in fog is fought on a pencil page until his king is found, then ink and color burst over it. It keeps the owner's older idea of color flooding in.
+- **Faces.** Every enemy and the player have a portrait. A boss stays unknown until he is found, with a black shape in his place.
+- **Comic moments** (`src/ui/comic.ts`): a splash page before underbosses and bosses, impact words, a strip with only the eyes on big hits, speech bubbles, a last page for checkmate. They never tell what fog hides, never change the rules, are short, can be tapped away, and are quieter with calm effects.
+- **Pieces:** the player has a white outline and white and blue armor, the enemy a red outline and dark steel, on every board, so sides never depend on color alone.
+- **No gameplay changes.**
+- Still true: easy cards look simplest and legendary cards richest, upgrades show on the piece, each picture has its own file, owner's pictures are for mood only.
+
+## No pencil (2026-12-27)
+
+The owner: "Wait what's penciled? We are going for the full comic book rework" and "keep our music". Every mention of pencil in the comic book section above is replaced: hidden places are black ink smoke or deep shadow. The music stays as it is.

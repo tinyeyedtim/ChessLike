@@ -1,6 +1,8 @@
-// A small painting studio. Pictures are drawn as shapes on three layers:
-//   paint: the colored underpainting      line: ink outlines      spot: areas tinted later in the game
-// `finish` turns them into brush strokes, hatching and wobbling ink.
+// The drawing studio. Shapes are inked and colored like a bold comic: strong color, a feathered black
+// shadow away from the light, halftone dots on big areas and brush outlines.
+import { points, bbox } from './lib/core.js';
+import { dots } from './lib/comic.js';
+import { Sketch } from './lib/sketch.js';
 export function rng(seed) {
   let s = seed | 0;
   return () => {
@@ -33,165 +35,118 @@ export function noise(seed) {
   };
 }
 
+/** Pushes a color toward a bright printed one. Grays stay gray, a little cool. */
+export function punch(c, k = 1) {
+  const [r, g, b] = hex(c).map((v) => v / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, d = hi - lo;
+  let s = d ? d / (1 - Math.abs(2 * l - 1) || 1) : 0, h = 0;
+  if (d) h = hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  s = s < 0.12 ? s : Math.min(1, s + (1 - s) * 0.62 * k);
+  const L = l > 0.88 ? l : Math.min(0.94, Math.max(0.03, 0.5 + (l - 0.45) * (1 + 0.22 * k))), C = (1 - Math.abs(2 * L - 1)) * s, X = C * (1 - Math.abs((h % 2) - 1)), m = L - C / 2;
+  const p = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][Math.floor(h) % 6];
+  return '#' + p.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+const lum = (c) => { const [r, g, b] = hex(c); return r * 0.3 + g * 0.59 + b * 0.11; };
+const solid = (c) => typeof c === 'string' && /^#[0-9a-f]{6}/i.test(c);
+export const BLACK = '#07070c';
+
 export class Art {
+  inPencil() { this.sketch = new Sketch(this.paint, 'light', { over: 0, seed: this.seed }); return this; }
   constructor(w, h, seed = 1) {
-    this.w = w; this.h = h; this.seed = seed; this.r = rng(seed);
-    for (const k of ['paint', 'line', 'spot']) this[k] = canvas(w, h).getContext('2d', { willReadFrequently: true });
-    this.line.lineCap = this.line.lineJoin = 'round';
-    this.ink = '#1a1412';
+    this.w = w; this.h = h; this.seed = seed; this.r = rng(seed); this.g = rng(seed + 9); this.k = 1;
+    this.paint = canvas(w, h).getContext('2d', { willReadFrequently: true });
+    // Everything is drawn on one layer. This one stays empty.
+    this.line = canvas(w, h).getContext('2d');
+    this.ink = BLACK; this.split = 0.5; this.bigAt = 0.5;
+    /** Set this to draw in pencil instead of ink. */
+    this.sketch = null;
   }
-  each(f) { for (const k of ['paint', 'line', 'spot']) f(this[k]); return this; }
   /** Draw inside a moved, turned or scaled frame. */
   at(x, y, s, rot, f) {
     if (typeof rot === 'function') { f = rot; rot = 0; }
-    const sx = Array.isArray(s) ? s[0] : s, sy = Array.isArray(s) ? s[1] : s;
-    const old = this.k ?? 1; this.k = old * Math.abs(sx);
-    this.each((c) => { c.save(); c.translate(x, y); c.rotate(rot); c.scale(sx, sy); });
-    f(this);
-    this.each((c) => c.restore());
-    this.k = old;
-    return this;
+    const sx = Array.isArray(s) ? s[0] : s, sy = Array.isArray(s) ? s[1] : s, old = this.k, c = this.paint;
+    this.k = old * Math.abs(sx); c.save(); c.translate(x, y); c.rotate(rot); c.scale(sx, sy);
+    f(this); c.restore(); this.k = old; return this;
   }
   /** Fill a shape and outline it. */
   shape(d, color, o = {}) {
-    const p = typeof d === 'string' ? new Path2D(d) : d;
-    const c = this.paint;
-    if (color) {
-      c.globalAlpha = o.a ?? 1; c.fillStyle = color; c.fill(p); c.globalAlpha = 1;
-      // Hide ink that belongs to things behind this shape.
-      if (o.cover !== false) { this.line.save(); this.line.globalCompositeOperation = 'destination-out'; this.line.fill(p); this.line.restore();
-        this.spot.save(); this.spot.globalCompositeOperation = 'destination-out'; this.spot.fill(p); this.spot.restore(); }
+    const p = typeof d === 'string' ? new Path2D(d) : d, c = this.paint, ink = o.ink ?? 3;
+    if (this.sketch && typeof d === 'string') {
+      if (o.a < 1 || !color) { if (ink) this.sketch.line(d, ink * 0.6); return p; }
+      const st = (color.stops ?? [color]).filter(solid), b = st.sort((q, e) => lum(e) - lum(q))[Math.floor(st.length * 0.34)] ?? '#ffffff', [ax, , bx] = bbox(points(d, 5 / this.k)), l = lum(b) / 255;
+      this.sketch.part(d, { k: 'body', cx: (ax + bx) / 2, r: (bx - ax) / 2, tone: l < 0.12 ? 0.92 : (1 - l) * 0.5, tint: l < 0.12 ? undefined : punch(b), thin: ink < 3 }); return p;
     }
-    if (o.spot) { this.spot.fillStyle = `rgba(255,255,255,${o.spot === true ? 1 : o.spot})`; this.spot.fill(p); }
-    if (o.ink !== 0) this.stroke(p, o.ink ?? 3, o.inkColor);
+    if (color) {
+      c.save(); c.globalAlpha = o.a ?? 1;
+      const st = color.stops?.filter(solid) ?? (solid(color) ? [color] : []);
+      if (typeof d !== 'string' || !st.length || o.a < 1 || o.flat) { c.fillStyle = st.length === 1 ? punch(st[0]) : color; c.fill(p); }
+      else this.body(d, p, color, st, ink);
+      c.restore();
+    }
+    if (ink !== 0) this.stroke(d, ink, o.inkColor);
     return p;
+  }
+  body(d, p, color, st, ink) {
+    const c = this.paint, k = this.k, pts = points(d, 5 / k), [ax, ay, bx, by] = bbox(pts), w = bx - ax, h = by - ay, big = w * k > this.w * this.bigAt;
+    const by2 = [...st].sort((a, b) => lum(b) - lum(a)), base = punch(by2[Math.floor(by2.length * 0.34)]), low = punch(mix(by2.at(-1) === by2[0] ? by2[0] : by2.at(-1), dark(by2[0], 0.55), 0.6));
+    c.clip(p);
+    if (ink === 0 || big) {
+      // Sky, floor and other big areas: clean color, dots toward one end.
+      c.fillStyle = color.stops ? color : base; c.fill(p);
+      if (h * k > 30 && w * k > 60) dots(c, Math.max(ax, -20 / k), ay, bx, by, 9 / k, (X, Y) => 0.8 - ((Y - ay) / h) * 1.5, alpha(BLACK, 0.34));
+      return;
+    }
+    c.fillStyle = base; c.fill(p);
+    if (w * k < 9 || h * k < 7) return;
+    // Light from the left: color, a darker tone, then solid shadow with a feathered edge.
+    const r = w / 2, cx = (ax + bx) / 2, g = this.g, step = 4.2 / k;
+    const edge = (at, len, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(bx + 2, ay - 2); let y = ay - 2; const e = cx + r * at; while (y < by + step) { const q = e + Math.sin(y * 0.05 * k) * r * 0.06; c.lineTo(q, y); c.lineTo(q - len * (0.3 + g() * 0.9), y + step / 2); y += step; } c.lineTo(bx + 2, by + 2); c.fill(); };
+    edge(this.split - 0.34, Math.min(16 / k, r * 0.24), low);
+    if (w * k > 16) edge(this.split + 0.12, Math.min(20 / k, r * 0.28), BLACK);
   }
   stroke(d, w = 3, color) {
-    const p = typeof d === 'string' ? new Path2D(d) : d, l = this.line;
-    l.strokeStyle = color ?? this.ink; l.lineWidth = w; l.stroke(p);
-    return p;
-  }
-  /** Soft shading clipped to a shape. */
-  shade(p, f, mode = 'source-over') {
-    const c = this.paint;
-    c.save(); c.clip(typeof p === 'string' ? new Path2D(p) : p); c.globalCompositeOperation = mode; f(c); c.restore();
-  }
-  lin(x0, y0, x1, y1, ...stops) {
-    const g = this.paint.createLinearGradient(x0, y0, x1, y1);
-    stops.forEach((s, i) => (Array.isArray(s) ? g.addColorStop(s[0], s[1]) : g.addColorStop(i / (stops.length - 1), s)));
-    return g;
-  }
-  rad(x, y, r, ...stops) {
-    const g = this.paint.createRadialGradient(x, y, 0, x, y, r);
-    stops.forEach((s, i) => (Array.isArray(s) ? g.addColorStop(s[0], s[1]) : g.addColorStop(i / (stops.length - 1), s)));
-    return g;
-  }
-  glow(x, y, r, color, a = 0.8) {
-    const c = this.paint; c.save(); c.globalCompositeOperation = 'screen';
-    c.fillStyle = this.rad(x, y, r, alpha(color, a), alpha(color, a * 0.35), alpha(color, 0)); c.fillRect(x - r, y - r, 2 * r, 2 * r); c.restore();
-  }
-  shadow(x, y, rx, ry, a = 0.5) {
-    const c = this.paint; c.save(); c.translate(x, y); c.scale(1, ry / rx);
-    c.fillStyle = this.rad(0, 0, rx, `rgba(8,5,10,${a})`, `rgba(8,5,10,${a * 0.7})`, 'rgba(8,5,10,0)'); c.fillRect(-rx, -rx, 2 * rx, 2 * rx); c.restore();
-  }
-}
-
-/** Repaints a picture with brush strokes that follow its shapes. */
-export function brush(src, o = {}) {
-  const w = src.width, h = src.height, r = rng(o.seed ?? 7);
-  const out = canvas(w, h), c = out.getContext('2d', { willReadFrequently: true });
-  c.drawImage(src, 0, 0);
-  const sizes = o.sizes ?? [w / 40, w / 90, w / 200];
-  sizes.forEach((R, level) => {
-    R = Math.max(1.6, R);
-    const b = canvas(w, h), bc = b.getContext('2d', { willReadFrequently: true });
-    bc.filter = `blur(${R * 0.45}px)`; bc.drawImage(src, 0, 0);
-    const D = bc.getImageData(0, 0, w, h).data;
-    const lum = (x, y) => { x = Math.max(0, Math.min(w - 1, x | 0)); y = Math.max(0, Math.min(h - 1, y | 0)); const i = (y * w + x) * 4; return D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11; };
-    const step = R * (o.gap ?? 0.95), pts = [];
-    for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) pts.push([x + (r() - 0.5) * step, y + (r() - 0.5) * step]);
-    for (let i = pts.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [pts[i], pts[j]] = [pts[j], pts[i]]; }
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const [x0, y0] of pts) {
-      const i = (Math.max(0, Math.min(h - 1, y0 | 0)) * w + Math.max(0, Math.min(w - 1, x0 | 0))) * 4;
-      if (D[i + 3] < 40) continue;
-      const gx = lum(x0 + 2, y0) - lum(x0 - 2, y0), gy = lum(x0, y0 + 2) - lum(x0, y0 - 2), g = Math.hypot(gx, gy);
-      if (level === sizes.length - 1 && g < 2.5 && r() < 0.6) continue;
-      let ang = g > 1.2 ? Math.atan2(gy, gx) + Math.PI / 2 : (o.lean ?? 0.5) + (r() - 0.5) * 0.9;
-      const j = (r() - 0.5) * (o.jitter ?? 20), warm = (r() - 0.5) * 7;
-      const col = [D[i] + j + warm, D[i + 1] + j, D[i + 2] + j - warm].map((v) => Math.max(0, Math.min(255, v | 0)));
-      const len = R * (1.4 + r() * 2.2), n = 3;
-      // Several bristles side by side make one stroke.
-      for (let k = 0; k < n; k++) {
-        const off = ((k - 1) * R) / 3.2, bx = -Math.sin(ang) * off, by = Math.cos(ang) * off, d = (r() - 0.5) * 16;
-        c.strokeStyle = `rgba(${col[0] + d | 0},${col[1] + d | 0},${col[2] + d | 0},${0.5 + r() * 0.35})`;
-        c.lineWidth = R / 2.1 * (0.7 + r() * 0.6); c.beginPath();
-        const bend = (r() - 0.5) * 0.35, x1 = x0 + bx, y1 = y0 + by;
-        c.moveTo(x1 - Math.cos(ang) * len / 2, y1 - Math.sin(ang) * len / 2);
-        c.quadraticCurveTo(x1 - Math.sin(ang) * len * bend, y1 + Math.cos(ang) * len * bend, x1 + Math.cos(ang) * len / 2, y1 + Math.sin(ang) * len / 2);
-        c.stroke();
-      }
+    const c = this.paint, col = color ?? this.ink;
+    if (this.sketch && typeof d === 'string' && (!color || w < 6)) { this.sketch.line(d, w * 0.6); return new Path2D(d); }
+    c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = color && solid(color) && !/^#[01]/.test(color) ? punch(color) : col;
+    if (typeof d !== 'string' || w > 6 || color) { c.lineWidth = w; c.stroke(typeof d === 'string' ? new Path2D(d) : d); }
+    else for (const l of points(d, 4 / this.k)) {
+      // A brush line: heavier away from the light, thin at its ends.
+      const n = l.length, shut = Math.hypot(l[0][0] - l[n - 1][0], l[0][1] - l[n - 1][1]) < 2;
+      for (let i = 1; i < n; i++) { const [a, b] = l[i - 1], [e, f] = l[i], t = i / n; c.lineWidth = Math.max(0.6, w * (shut ? 0.95 + 0.4 * Math.cos(Math.atan2(f - b, e - a) + 0.8) : 0.45 + 0.95 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.1)))); c.beginPath(); c.moveTo(a, b); c.lineTo(e, f); c.stroke(); }
     }
-  });
-  // Keep the picture's own outline.
-  const m = canvas(w, h), mc = m.getContext('2d');
-  mc.drawImage(out, 0, 0); mc.globalCompositeOperation = 'destination-in'; mc.drawImage(src, 0, 0);
-  return m;
-}
-
-/** Moves pixels a little, so straight edges look hand-drawn. */
-export function wobble(src, amt, scale, seed = 3) {
-  const w = src.width, h = src.height, n = noise(seed), n2 = noise(seed + 9);
-  const S = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h), O = new ImageData(w, h), a = S.data, b = O.data;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const sx = x + (n(x / scale, y / scale) - 0.5) * amt * 2, sy = y + (n2(x / scale, y / scale) - 0.5) * amt * 2;
-    const x0 = Math.max(0, Math.min(w - 2, Math.floor(sx))), y0 = Math.max(0, Math.min(h - 2, Math.floor(sy)));
-    const u = Math.max(0, Math.min(1, sx - x0)), v = Math.max(0, Math.min(1, sy - y0)), i = (y0 * w + x0) * 4, o = (y * w + x) * 4;
-    const W = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v], I = [i, i + 4, i + w * 4, i + w * 4 + 4];
-    let A = 0, R = 0, G = 0, B = 0;
-    for (let k = 0; k < 4; k++) { const q = W[k] * a[I[k] + 3]; A += q; R += q * a[I[k]]; G += q * a[I[k] + 1]; B += q * a[I[k] + 2]; }
-    if (A > 0) { b[o] = R / A; b[o + 1] = G / A; b[o + 2] = B / A; } b[o + 3] = A;
+    c.restore();
+    return typeof d === 'string' ? new Path2D(d) : d;
   }
-  const c = canvas(w, h); c.getContext('2d').putImageData(O, 0, 0); return c;
+  shade(p, f, mode = 'source-over') { const c = this.paint; c.save(); c.clip(typeof p === 'string' ? new Path2D(p) : p); c.globalCompositeOperation = mode; f(c); c.restore(); }
+  grade(g, stops) {
+    const cols = stops.map((s, i) => (Array.isArray(s) ? s : [i / (stops.length - 1), s])).map(([t, c]) => [t, /^#[0-9a-f]{6}$/i.test(c) ? punch(c, 0.8) : c]);
+    cols.forEach(([t, c]) => g.addColorStop(t, c)); g.stops = stops.map((s) => (Array.isArray(s) ? s[1] : s)); return g;
+  }
+  lin(x0, y0, x1, y1, ...stops) { return this.grade(this.paint.createLinearGradient(x0, y0, x1, y1), stops); }
+  rad(x, y, r, ...stops) { return this.grade(this.paint.createRadialGradient(x, y, 0, x, y, r), stops); }
+  /** Light, as rings of dots. */
+  glow(x, y, r, color, a = 0.8) {
+    const c = this.paint, q = punch(color); c.save(); const G = c.createRadialGradient(x, y, 0, x, y, r); G.addColorStop(0, alpha(q, a * 0.75)); G.addColorStop(0.45, alpha(q, a * 0.3)); G.addColorStop(1, alpha(q, 0));
+    c.globalCompositeOperation = 'screen'; c.fillStyle = G; c.fillRect(x - r, y - r, 2 * r, 2 * r); c.restore();
+  }
+  shadow(x, y, rx, ry, a = 0.5) { const c = this.paint; c.save(); c.fillStyle = `rgba(7,7,12,${Math.min(0.85, a + 0.25)})`; c.beginPath(); c.ellipse(x + rx * 0.16, y, rx * 0.92, ry * 0.8, 0, 0, 7); c.fill(); c.restore(); }
 }
 
-/** Pen hatching that thickens where the picture is dark. */
-export function hatch(src, o = {}) {
-  const w = src.width, h = src.height, D = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-  const gap = o.gap ?? 5, n = noise(31), out = new ImageData(w, h), d = out.data, k = o.k ?? 1;
+/** An uninked page: the same picture as a pencil drawing on paper. */
+export function pencil(src, o = {}) {
+  const w = src.width, h = src.height, D = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, out = new ImageData(w, h), d = out.data, n = noise(31), g = o.gap ?? 6, u = o.unit ?? 1;
+  const L = new Float32Array(w * h); for (let i = 0; i < L.length; i++) L[i] = (D[i * 4] * 0.3 + D[i * 4 + 1] * 0.59 + D[i * 4 + 2] * 0.11) / 255;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4; if (D[i + 3] < 30) continue;
-    const L = (D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11) / 255, q = (n(x / 37, y / 37) - 0.5) * gap * 1.4;
-    let v = 0;
-    const line = (t, th) => { if (L >= th) return; const f = Math.abs((((t + q) % gap) + gap) % gap - gap / 2) / (gap / 2); const wd = Math.min(0.75, (th - L) * 1.5); v = Math.max(v, Math.max(0, Math.min(1, (wd - f) * gap * 0.5 + 0.3))); };
-    line(x * 0.72 + y * 0.72, 0.62); line(x * 0.72 - y * 0.72, 0.36); line(y * 1.02, 0.2);
-    v *= 0.55 + 0.45 * n(x / 6 + 90, y / 6);
-    d[i] = 22; d[i + 1] = 17; d[i + 2] = 16; d[i + 3] = v * 255 * k * (D[i + 3] / 255);
+    const i = y * w + x; if (!D[i * 4 + 3]) continue;
+    const l = L[i], gr = n(x / 1.7, y / 1.7), q = (n(x / 40, y / 40) - 0.5) * g * 2.2;
+    // Outlines where the brightness jumps, hatching where it is dark.
+    const gx = L[i + (x < w - u ? u : 0)] - L[i - (x >= u ? u : 0)], gy = L[i + (y < h - u ? u * w : 0)] - L[i - (y >= u ? u * w : 0)];
+    let v = Math.min(0.85, Math.max(0, Math.hypot(gx, gy) - 0.1) * 1.5);
+    const line = (t, th, s) => { if (l >= th) return; const f = Math.abs((((t + q) % g) + g) % g - g / 2) / (g / 2), wd = Math.min(0.9, (th - l) * s); v = Math.max(v, Math.max(0, Math.min(0.8, (wd - f) * g * 0.35 + 0.3))); };
+    line(x * 0.8 + y * 0.6, 0.62, 1.5); line(x * 0.7 - y * 0.7, 0.3, 2.4);
+    v = Math.max(v, (1 - l) * 0.3) * (0.55 + 0.75 * gr);
+    const P = [246, 238, 220], K = [44, 42, 50]; for (let j = 0; j < 3; j++) d[i * 4 + j] = P[j] + (K[j] - P[j]) * Math.min(1, v); d[i * 4 + 3] = D[i * 4 + 3];
   }
   const c = canvas(w, h); c.getContext('2d').putImageData(out, 0, 0); return c;
 }
-
-/** Black, white and gray washes. `lift` brightens, `warm` leaves a trace of parchment. */
-export function gray(src, o = {}) {
-  const w = src.width, h = src.height, c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);
-  const I = x.getImageData(0, 0, w, h), d = I.data, lift = o.lift ?? 0.16, n = noise(77), warm = o.warm ?? 1;
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const px = (i / 4) % w, py = (i / 4 / w) | 0;
-    let L = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
-    L = lift + L * (1 - lift); L += (n(px / 60, py / 60) - 0.5) * 0.09;
-    const v = Math.max(0, Math.min(1, L)) * 255; d[i] = v * (1 + 0.012 * warm); d[i + 1] = v * (1 - 0.006 * warm); d[i + 2] = v * (1 - 0.045 * warm);
-  }
-  x.putImageData(I, 0, 0); return c;
-}
-
-/** Makes the finished ink, color and spot pictures. */
-export function finish(a, o = {}) {
-  const base = a.paint.canvas, seed = a.seed;
-  const line = wobble(a.line.canvas, o.wobble ?? a.w / 420, o.wobbleScale ?? a.w / 34, seed + 5);
-  const P = brush(base, { seed, ...o.brush });
-  const put = (img, extra, k) => { const c = canvas(a.w, a.h), x = c.getContext('2d'); x.drawImage(img, 0, 0); if (extra) x.drawImage(extra, 0, 0); x.globalAlpha = k; x.drawImage(line, 0, 0); return c; };
-  const color = put(P, o.colorHatch ? hatch(base, { ...o.hatch, k: o.colorHatch }) : null, o.lineAlpha ?? 0.9);
-  const g = gray(P, o.gray), ink = put(g, hatch(g, o.hatch), 1);
-  return { ink, color, spot: wobble(a.spot.canvas, o.wobble ?? a.w / 420, o.wobbleScale ?? a.w / 34, seed + 5) };
-}
+/** The finished picture, and its pencil version if it is asked for. */
+export const finish = (a) => ({ color: a.paint.canvas, get ink() { return pencil(a.paint.canvas); } });

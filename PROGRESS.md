@@ -1,5 +1,7 @@
 # Progress
 
+**In progress: the comic book rework. Read `COMIC REWORK.md` first. The published site still has the old look.**
+
 Last updated: 2026-12-26
 
 ## Done

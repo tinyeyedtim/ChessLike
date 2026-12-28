@@ -1,4 +1,5 @@
 // One small scene for every card. Easy cards are plain ink, medium cards have color, elite cards gold leaf, legendary cards violet light.
+import { bolt, burst, castle, Bold, dots, embers, flames, hatch, outline, poly, raysky, smoke, town } from './lib/bold.js';
 import { Art, alpha, canvas, dark, finish, light, rng } from './kit.js';
 import { FLOOR, PIECES, PW, SETS } from './pieces.js';
 import { blot, box, clouds, hills, oval, planks, prop, rays, stones, vignette } from './props.js';
@@ -65,6 +66,30 @@ class Z {
   drops(x, y, n = 3, c = '#a3201c') { for (let i = 0; i < n; i++) { const X = x + (this.r() - 0.5) * 60, Y = y + this.r() * 30; this.a.shape(`M${X},${Y - 16}q12,17 0,24q-12,-7 0,-24Z`, c, { ink: 2 }); } return this; }
   wings(x, y, s = 1, c = '#fbf5e4') { const a = this.a; for (const f of [-1, 1]) a.at(x, y, [s * f, s], () => { a.shape('M8,0C30,-60 84,-78 118,-66C104,-54 112,-44 100,-36C106,-26 92,-18 82,-18C82,-6 62,2 48,0C40,14 20,16 8,14Z', a.lin(0, -70, 0, 14, c, dark(c, 0.2)), { ink: 3 }); a.stroke('M24,-4C40,-30 66,-46 98,-54M30,4C48,-14 66,-24 90,-30', 2); }); return this; }
 }
+
+// ------------------------------------------------ The comic look: loud skies behind, and pieces cut out with a bold line.
+const hue = (c, sat = 1) => { const x = canvas(1, 1).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); let [r, g, b] = x.getImageData(0, 0, 1, 1).data; const M = Math.max(r, g, b), m = Math.min(r, g, b), k = M - m < 8 ? 0 : sat, f = (v) => Math.round(Math.max(0, Math.min(255, (M - ((M - v) / Math.max(1, M - m)) * (M * 0.86 * k + (M - m) * (1 - k))) * (240 / Math.max(120, M))))); return k ? "#" + [r, g, b].map((v) => f(v).toString(16).padStart(2, "0")).join("") : '#4a6ae0'; };
+const loud = (z, c, y = 90) => { const h = hue(c); raysky(z.a.paint, 0, 0, W, H, W / 2, y, [dark(h, 0.62), h, light(h, 0.25), light(h, 0.7)], 'rgba(255,255,255,.24)', 'rgba(8,4,26,.5)', 7); return z; };
+const line = (x, w) => { x.strokeStyle = '#0b0b16'; x.lineWidth = w; x.lineJoin = 'round'; x.stroke(); };
+const PLACE = {
+  board(c = '#3a7ae0') { loud(this, c, 100); const x = this.a.paint, y0 = 132, cc = [['#ffe9b0', '#ffc85a'], ['#0a6ae8', '#06309a']]; for (let j = 0; j < 4; j++) for (let i = -7; i < 7; i++) { const t = (k) => y0 + (H - y0 + 6) * Math.pow(k / 4, 1.5), q = (k) => 34 + 62 * Math.pow(k / 4, 1.5), A = q(j), B = q(j + 1), k = cc[(i + j + 20) % 2]; poly(x, [[W / 2 + i * A, t(j)], [W / 2 + (i + 1) * A, t(j)], [W / 2 + (i + 1) * B, t(j + 1)], [W / 2 + i * B, t(j + 1)]], k[0]); x.save(); x.clip(); hatch(x, W / 2 + i * B, t(j), B, t(j + 1) - t(j), 6, 0.5); x.restore(); poly(x, [[W / 2 + i * A, t(j)], [W / 2 + (i + 1) * A, t(j)], [W / 2 + (i + 1) * B, t(j + 1)], [W / 2 + i * B, t(j + 1)]]); line(x, 2.6); } poly(x, [[0, y0 - 3], [W, y0 - 3], [W, y0 + 3], [0, y0 + 3]], '#0b0b16'); return this; },
+  field(s = '#2a8af0', g = '#4ac02a') { loud(this, s, 120); const x = this.a.paint; for (const [k, y, a, q] of [[dark(hue(g), 0.35), 150, 16, 90], [hue(g), 186, 10, 60]]) { x.beginPath(); x.moveTo(-5, H + 5); for (let i = 0; i <= 24; i++) x.lineTo(i * 20, y + Math.sin((i * 20) / q) * a); x.lineTo(W + 5, H + 5); x.closePath(); x.fillStyle = k; x.fill(); line(x, 4); } return this; },
+  night(c = '#27305a') { const x = this.a.paint, h = hue(c); raysky(x, 0, 0, W, H, 400, 56, ['#050420', dark(h, 0.5), h, light(h, 0.5)], 'rgba(255,255,255,.14)', 'rgba(4,2,20,.55)', 7); for (let i = 0; i < 26; i++) { const a = this.r() * W, b = this.r() * 120, s = 1.5 + this.r() * 4; poly(x, [[a, b - s], [a + s * 0.3, b - s * 0.3], [a + s, b], [a + s * 0.3, b + s * 0.3], [a, b + s], [a - s * 0.3, b + s * 0.3], [a - s, b], [a - s * 0.3, b - s * 0.3]], '#fff'); } this.a.at(400, 52, 0.5, () => prop.moon(this.a)); town(x, -10, W + 10, 196, 90, [dark(h, 0.35), dark(h, 0.7), '#07050c'], ['#ffd400', '#ffd400', '#ff8a00'], 11); x.fillStyle = dark(h, 0.55); x.fillRect(0, 194, W, 60); poly(x, [[0, 192], [W, 192], [W, 197], [0, 197]], '#0b0b16'); return this; },
+  hall(c = '#5a6ac0') { const x = this.a.paint, h = hue(c, 0.8); x.fillStyle = '#0b0b16'; x.fillRect(0, 0, W, H); for (let j = 0; j < 7; j++) for (let i = -1; i < 8; i++) { const X = i * 74 + (j % 2) * 37, Y = j * 26; x.fillStyle = dark(h, 0.15 + this.r() * 0.4); x.fillRect(X + 2, Y + 2, 70, 22); hatch(x, X + 2, Y + 2, 70, 22, 5, 0.5); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(X + 6, Y + 5, 26, 2); } x.fillStyle = this.a.lin(0, 176, 0, H, h, dark(h, 0.7)); x.fillRect(0, 176, W, 70); poly(x, [[0, 172], [W, 172], [W, 178], [0, 178]], '#0b0b16'); return this; },
+  chapel(c = '#7a5ac0') { this.hall(c); const x = this.a.paint; for (const X of [90, 390]) { const p = new Path2D(`M${X - 36},150V60Q${X},0 ${X + 36},60V150Z`); x.save(); x.clip(p); raysky(x, X - 36, 0, 72, 152, X, 80, ['#e8141c', '#ff8a00', '#ffd400', '#fff6c0'], 'rgba(255,255,255,.4)', 'rgba(60,0,20,.4)', 6); x.restore(); x.strokeStyle = '#0b0b16'; x.lineWidth = 7; x.stroke(p); x.lineWidth = 3.5; x.stroke(new Path2D(`M${X},20V150M${X - 34},92h68`)); } return this; },
+  desk(c = '#c0702a') { loud(this, c === '#c0702a' ? '#ff8a1a' : c, 118); return this; },
+  fire(c = '#c0201a') { const x = this.a.paint, h = hue(c); raysky(x, 0, 0, W, H, W / 2, 170, [dark(h, 0.6), h, '#ff6a00', '#ffe000'], 'rgba(255,214,0,.24)', 'rgba(40,0,10,.6)', 7); town(x, -10, W + 10, 200, 100, ['#8a0a18', '#2a0410'], ['#ffd400', '#ff8a00'], 5); flames(x, -10, W + 10, 206, 90, 4); embers(x, 0, 0, W, 200, 34, 5); return this; },
+  glory(c = '#7a2ac0', g = '#ffe08a') { const x = this.a.paint, h = hue(c); raysky(x, 0, 0, W, H, W / 2, 118, [dark(h, 0.6), h, h, dark(h, 0.4)], alpha(g, 0.34), 'rgba(8,2,30,.55)', 7); for (const [k, a, b, s] of [['#0b0b16', 112, 220, 5], [g, 104, 208, 5], ['#ffffff', 74, 140, 8]]) { burst(x, W / 2, 122, a, b, 20, s); x.fillStyle = k; x.fill(); } dots(x, 0, 0, W, H, 7, (p, q) => Math.hypot(p - W / 2, q - 122) / 190 - 0.42, alpha(h, 0.8)); return this; },
+  waves0(c = '#0a7ac0') { loud(this, c, 60); const x = this.a.paint, h = hue(c); for (let j = 0; j < 4; j++) { let d = `M-30,${150 + j * 24}`; for (let i = 0; i < 9; i++) d += 'c22,-2 26,-26 48,-22c-14,6 -10,20 12,22'; const p = new Path2D(d + `V${H + 5}H-30Z`); x.fillStyle = j % 2 ? h : dark(h, 0.35); x.fill(p); x.strokeStyle = '#0b0b16'; x.lineWidth = 4; x.stroke(p); } return this; },
+};
+Object.assign(Z.prototype, PLACE);
+/** Pieces are drawn apart, then cut out: black line, then white for yours and red for his. */
+Z.prototype.pc = function (t, x, s = 0.5, o = {}) {
+  const k = 2, g = new Art(W, H, 9); g.paint.canvas.width = W * k; g.paint.canvas.height = H * k; g.paint.scale(k, k); g.bigAt = 9;
+  g.at(x, o.y ?? 222, [o.flip ? -s : s, s], o.rot ?? 0, () => g.at(-PW / 2, -FLOOR, 1, () => PIECES[t](g, { ...SETS[o.side ?? 'light'], ...o.set })));
+  const p = this.a.paint; p.save(); if (o.ghost) p.globalAlpha = Math.max(0.5, o.ghost); p.imageSmoothingQuality = 'high'; p.drawImage(outline(outline(g.paint.canvas, 5, '#0b0b16'), 5, o.side === 'dark' ? '#e8141c' : '#ffffff'), 0, 0, W, H); p.restore(); return this;
+};
+Z.prototype.hit = function (x, y, r = 34) { const p = this.a.paint; for (const [k, q, n] of [['#0b0b16', 1.62, 4], ['#e8141c', 1.48, 4], ['#ff8a00', 1.16, 7], ['#ffd400', 0.86, 9], ['#ffffff', 0.5, 3]]) { burst(p, x, y, r * q * 0.56, r * q * 1.25, 14, n); p.fillStyle = k; p.fill(); } return this; };
 
 const S = (f) => f;
 export const SCENE = {
@@ -228,7 +253,7 @@ export const SCENE = {
 };
 /** A two-color wash for flat things. */
 function a0(z, c0, c1) { return z.a.lin(0, 0, 0, H, c0, c1); }
-Z.prototype.waves0 = function (c = '#2f5f7a') { const a = this.a; a.shape(box(-5, -5, W + 10, H + 10), a.lin(0, 0, 0, H, light(c, 0.6), c), { ink: 0 }); for (let j = 0; j < 4; j++) { let d = `M-20,${150 + j * 24}`; for (let i = 0; i < 10; i++) d += `q27,${-20 + j * 2} 54,0`; a.shape(d + `V${H + 5}H-20Z`, light(c, 0.3 - j * 0.08), { ink: 2.6 }); } return this; };
+Z.prototype.waves1 = function (c = '#2f5f7a') { const a = this.a; a.shape(box(-5, -5, W + 10, H + 10), a.lin(0, 0, 0, H, light(c, 0.6), c), { ink: 0 }); for (let j = 0; j < 4; j++) { let d = `M-20,${150 + j * 24}`; for (let i = 0; i < 10; i++) d += `q27,${-20 + j * 2} 54,0`; a.shape(d + `V${H + 5}H-20Z`, light(c, 0.3 - j * 0.08), { ink: 2.6 }); } return this; };
 
 function gild(c, tier) {
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, W, H), leg = tier === 'l';
@@ -241,8 +266,7 @@ function gild(c, tier) {
 export function cardArt(id) {
   const tier = id[0], z = new Z(id, tier.charCodeAt(0) * 100 + +id.slice(1));
   SCENE[id](z);
-  vignette(z.a, tier === 'e' ? 0.25 : 0.42);
-  const f = finish(z.a, { brush: { sizes: [8, 4.4, 2.2], gap: 0.85, jitter: 16 }, hatch: { gap: 5, k: 0.62 }, gray: { lift: 0.24, warm: 2.2 }, wobble: 1.2, wobbleScale: 20 });
-  return tier === 'e' ? f.ink : tier === 'm' ? f.color : gild(f.color, tier);
+  const f = finish(z.a); return tier === 'e' || tier === 'm' ? f.color : gild(f.color, tier);
 }
 export const GROUP = Object.fromEntries(Object.keys(SCENE).map((id) => [id, () => ({ [`cards/${id}`]: { c: cardArt(id), q: 0.82 } })]));
+export const sheet = (from = 0, n = 40, ids) => { ids ??= Object.keys(SCENE).slice(from, from + n); const w = 340, h = 167, k = 5, c = canvas(w * k, h * Math.ceil(ids.length / k)), x = c.getContext('2d'); x.font = '900 20px Impact'; ids.forEach((id, i) => { const X = (i % k) * w, Y = ((i / k) | 0) * h; x.drawImage(cardArt(id), X, Y, w - 4, h - 4); x.fillStyle = '#fff'; x.fillRect(X, Y, 42, 24); x.fillStyle = '#000'; x.fillText(id, X + 4, Y + 19); }); return c; };

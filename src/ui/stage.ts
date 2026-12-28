@@ -50,8 +50,8 @@ export async function initStage(): Promise<void> {
 
 const wideNow = (): string => (app.screen.width >= app.screen.height * 0.95 ? 'wide' : 'tall');
 const file = (v: string): string => `./art/scenes/${sceneName}-${shape}-${v}.webp`;
-const hasInk = (n: string): boolean => /^(desk|under|boss|death)/.test(n);
-const hasColor = (n: string): boolean => !n.startsWith('under') && n !== 'death';
+const hasInk = (n: string): boolean => n.startsWith('boss');
+const hasColor = (n: string): boolean => n !== '';
 
 /** Changes the background, fading from the last one. */
 export function setScene(name: string, l: Look): Promise<void> {
@@ -65,7 +65,7 @@ export function setScene(name: string, l: Look): Promise<void> {
 async function load(my: number): Promise<void> {
   const get = (v: string, yes: boolean): Promise<Texture | null> => (yes ? Assets.load<Texture>(file(v)).catch(() => null) : Promise.resolve(null));
   const needInk = hasInk(sceneName) && (look.color < 1 || sceneName.startsWith('boss'));
-  const [a, b, c] = await Promise.all([get('ink', needInk || !hasColor(sceneName)), get('spot', !!look.tint), get('color', hasColor(sceneName) && (look.color > 0 || sceneName.startsWith('boss')))]);
+  const [a, b, c] = await Promise.all([get('ink', needInk || !hasColor(sceneName)), get('spot', !!look.tint), get('color', hasColor(sceneName))]);
   if (my !== turn) return;
   const old = back.children.slice();
   const box = new Container();

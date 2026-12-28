@@ -60,7 +60,7 @@ function pixels(url: string, w = 320, h = 440): Promise<ImageData | null> {
   }
   return p;
 }
-const file = (set: string, t: string, v: 'ink' | 'color' = 'color'): string => `./art/pieces/${set}-${t}-${v}.webp`;
+const file = (set: string, t: string, v: 'ink' | 'color' = 'color'): string => `./art/pieces/${set}-${t}-${v === 'ink' ? 'color' : v}.webp`;
 
 /** Finished pictures by look. An empty name means the plain file. */
 const done = new Map<string, string>();
