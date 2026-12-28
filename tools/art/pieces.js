@@ -1,6 +1,5 @@
 import { Art, canvas, dark, finish, light, mix, punch, BLACK } from './kit.js';
-import { Bold, FOE, HERO, outline, RED } from './lib/bold.js';
-import { Sketch } from './lib/sketch.js';
+import { Bold, FOE, HERO, inked, outline, RED } from './lib/bold.js';
 import { shapeOf } from './lib/more.js';
 
 export const PW = 320, PH = 440, FLOOR = 414;
@@ -53,12 +52,12 @@ function materials(S) {
   if (S.trim !== D.trim) { P.gold = two(S.trim, dark(S.trim, 0.5)); P.pearl = two(light(S.trim, 0.6), S.trim); P.gem = two(S.gem ?? S.robe, dark(S.gem ?? S.robe, 0.5)); P.trim = P.gem; }
   return [P, foe ? 'dark' : 'light'];
 }
-export const PIECES = Object.fromEntries([...'pnbrqk'].map((t) => [t, (a, S) => { const [P, side] = materials(S); if (a.sketch) { const R = new Sketch(a.paint, side, { over: 0, seed: t.charCodeAt(0), tints: Object.fromEntries(Object.entries(P).filter(([k]) => !['hole', 'eye'].includes(k) && !(k === 'body' && S.base === (side === 'dark' ? SETS.dark : SETS.light).base)).map(([k, [c]]) => [k, c])) }); return shapeOf(S.army, t)(R); } const R = new Bold(a.paint, side, { w: 1.15, split: 0.12, seed: t.charCodeAt(0) }); R.P = P; if (S.rim) R.rim = S.rim; shapeOf(S.army, t)(R); }]));
+export const PIECES = Object.fromEntries([...'pnbrqk'].map((t) => [t, (a, S) => { const [P, side] = materials(S); const R = new Bold(a.paint, side, { w: 1.15, split: 0.12, seed: t.charCodeAt(0) }); R.P = P; if (S.rim) R.rim = S.rim; shapeOf(S.army, t)(R); }]));
 
 /** A cut-out with a black line and then a bright one: white for the player, red for the enemy. */
 export const cutout = (img, side, k = 1) => outline(outline(img, 2 * k, BLACK), 3.6 * k, side === 'dark' ? RED : '#ffffff');
 export function piece(t, side, draw, own) {
-  const S = own ?? SETS[side], make = (pen) => { const a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0)); a.split = 0.42; a.bigAt = 9; if (pen) a.inPencil(); (draw ?? PIECES[t])(a, S); return a.paint.canvas; };
-  return { get ink() { return outline(outline(make(1), 1.2, '#2c2a32'), 3, side === 'dark' ? '#3a3036' : '#fffdf6'); }, get color() { return cutout(make(), side); } };
+  const S = own ?? SETS[side], make = () => { const a = new Art(PW, PH, 11 + t.charCodeAt(0) + (side === 'dark' ? 50 : 0)); a.split = 0.42; a.bigAt = 9; (draw ?? PIECES[t])(a, S); return a.paint.canvas; };
+  return { get ink() { return cutout(inked(make(), { red: side === 'dark', dim: side === 'dark' ? 0.8 : 1 }), side); }, get color() { return cutout(make(), side); } };
 }
 export { materials, SETS, turned, ell, band, robe, stand, vol, mix };

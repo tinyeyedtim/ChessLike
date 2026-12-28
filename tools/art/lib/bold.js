@@ -15,3 +15,17 @@ export const embers=(x,X,Y,w,h,n,seed=3)=>{const g=rng(seed);for(let i=0;i<n;i++
 export const bolt=(x,X,Y,s,seed=2,k='#fff')=>{const g=rng(seed),A=[[X,Y]];let a=X,b=Y;for(let i=0;i<8;i++){a+=(i%2?-.42:.62)*s*(.4+g()*.4);b+=s*(.42+g()*.2);A.push([a,b])}const B=A.slice(0,-1).reverse().map(([p,q],i)=>[p+s*.05*(i+1.6),q+4]);for(const[c,w]of[[BLACK,20],[YE,9]]){poly(x,[...A,...B]);x.lineJoin='miter';x.strokeStyle=c;x.lineWidth=w;x.stroke()}poly(x,[...A,...B],k)};
 export const hatch=(x,X,Y,w,h,n,m=1)=>{x.strokeStyle=BLACK;for(let i=0;i<n;i++){x.lineWidth=(1+i/n*6)*m;const t=(n-i)/n*w*.62;x.beginPath();x.moveTo(X+w-t,Y+h);x.lineTo(X+w,Y+h-t);x.stroke()}};
 export{Noir,town,splash,BLACK,dots,burst,outline,PIECE,castle,soldier,king,dragon,tree,tent,birds,cv,rng};
+
+/** The inked page before the color goes on: black, white and gray, and blood red where `red` allows it. */
+export function inked(src, o = {}) {
+  const { red = true, dim = 1, power = 1.1 } = o, w = src.width, h = src.height, c = cv(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);
+  const im = x.getImageData(0, 0, w, h), q = im.data;
+  for (let i = 0; i < q.length; i += 4) {
+    if (!q[i + 3]) continue;
+    const [r, g, b] = [q[i], q[i + 1], q[i + 2]], l = (r * 0.34 + g * 0.52 + b * 0.14) / 255, v = 255 * dim * l ** power;
+    // Strong reds stay, everything else turns gray.
+    const k = red ? Math.max(0, Math.min(1, (r - 1.9 * Math.max(g, b) - 20) / 50)) : 0;
+    q[i] = v + (r * 0.8 * dim - v) * k; q[i + 1] = v * (1 - k * 0.94); q[i + 2] = v * 1.02 * (1 - k * 0.92);
+  }
+  x.putImageData(im, 0, 0); return c;
+}

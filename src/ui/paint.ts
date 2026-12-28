@@ -60,7 +60,7 @@ function pixels(url: string, w = 320, h = 440): Promise<ImageData | null> {
   }
   return p;
 }
-const file = (set: string, t: string, v: 'ink' | 'color' = 'color'): string => `./art/pieces/${set}-${t}-${v === 'ink' ? 'color' : v}.webp`;
+const file = (set: string, t: string, v: 'ink' | 'color' = 'color'): string => `./art/pieces/${set}-${t}-${v}.webp`;
 
 /** Finished pictures by look. An empty name means the plain file. */
 const done = new Map<string, string>();
@@ -84,8 +84,8 @@ async function paint(l: Look, t: string, v: 'ink' | 'color', edge: boolean): Pro
     PARTS.forEach((part, k) => {
       if (!l[part]) return;
       let want = rgb(l[part]);
-      // On an unpainted page the same colors show as grays.
-      if (v === 'ink') want = [1, 0.99, 0.95].map((q) => (22 + lum(...want) * 0.9) * q) as RGB;
+      // On the inked page the same colors show as grays.
+      if (v === 'ink') want = [1, 1, 1.02].map((q) => lum(...want) * q) as RGB;
       let sum = 0;
       let n = 0;
       for (let i = 0; i < d.length; i += 4) if (m[i + k]! > 128) {
@@ -106,7 +106,7 @@ async function paint(l: Look, t: string, v: 'ink' | 'color', edge: boolean): Pro
     const [s, y] = canvas(w, h);
     y.putImageData(img, 0, 0);
     const [o, z] = canvas(w, h);
-    for (const [r, col] of [[11, '#1a1412'], [8.5, '#ffd84a']] as const) {
+    for (const [r, col] of [[11, '#050507'], [8.5, '#ffd400']] as const) {
       const [q, u] = canvas(w, h);
       for (let i = 0; i < 28; i++) u.drawImage(s, Math.cos(i / 4.456) * r, Math.sin(i / 4.456) * r);
       u.globalCompositeOperation = 'source-in';

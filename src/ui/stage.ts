@@ -10,16 +10,13 @@ const air = new Container();
 export const glow: { tex: Texture } = { tex: Texture.EMPTY };
 
 interface Look {
-  /** Color of the single strong tint, for underbosses. */
-  tint?: string;
-  /** How much color shows, 0 to 1. */
+  /** How much color shows, 0 to 1. Only bosses have an inked page to start from. */
   color: number;
 }
 let sceneName = '';
 let look: Look = { color: 1 };
 let shape = '';
 let ink: Sprite | null = null;
-let spot: Sprite | null = null;
 let color: Sprite | null = null;
 let mask: Graphics | null = null;
 let floodAt = -1;
@@ -31,7 +28,7 @@ let turn = 0;
 export let sceneReady: Promise<void> = Promise.resolve();
 
 export async function initStage(): Promise<void> {
-  await app.init({ resizeTo: window, background: '#1a1310', antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, settings.low ? 1 : 2), preference: 'webgl', powerPreference: 'high-performance' });
+  await app.init({ resizeTo: window, background: '#08080c', antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, settings.low ? 1 : 2), preference: 'webgl', powerPreference: 'high-performance' });
   $('stage').append(app.canvas);
   app.stage.addChild(back, air, boardLayer);
   const c = document.createElement('canvas');
@@ -55,7 +52,7 @@ const hasColor = (n: string): boolean => n !== '';
 
 /** Changes the background, fading from the last one. */
 export function setScene(name: string, l: Look): Promise<void> {
-  if (name === sceneName && shape === wideNow() && l.color === look.color && l.tint === look.tint) return sceneReady;
+  if (name === sceneName && shape === wideNow() && l.color === look.color) return sceneReady;
   sceneName = name;
   look = l;
   shape = wideNow();
@@ -65,7 +62,7 @@ export function setScene(name: string, l: Look): Promise<void> {
 async function load(my: number): Promise<void> {
   const get = (v: string, yes: boolean): Promise<Texture | null> => (yes ? Assets.load<Texture>(file(v)).catch(() => null) : Promise.resolve(null));
   const needInk = hasInk(sceneName) && (look.color < 1 || sceneName.startsWith('boss'));
-  const [a, b, c] = await Promise.all([get('ink', needInk || !hasColor(sceneName)), get('spot', !!look.tint), get('color', hasColor(sceneName))]);
+  const [a, c] = await Promise.all([get('ink', needInk || !hasColor(sceneName)), get('color', hasColor(sceneName))]);
   if (my !== turn) return;
   const old = back.children.slice();
   const box = new Container();
@@ -77,17 +74,11 @@ async function load(my: number): Promise<void> {
     return s;
   };
   ink = mk(a);
-  spot = mk(b);
   color = mk(c);
   mask = null;
   floodAt = -1;
   floodDone?.();
   floodDone = null;
-  if (spot) {
-    spot.tint = look.tint!;
-    spot.blendMode = 'multiply';
-    spot.alpha = 0.95;
-  }
   if (color && ink) color.alpha = look.color;
   back.addChild(box);
   place();
@@ -128,7 +119,7 @@ async function refit(): Promise<void> {
 }
 function place(): void {
   const { width: w, height: h } = app.screen;
-  for (const s of [ink, spot, color]) {
+  for (const s of [ink, color]) {
     if (!s) continue;
     s.position.set(w / 2, h / 2);
     s.scale.set(Math.max(w / s.texture.width, h / s.texture.height) * 1.03);
@@ -142,7 +133,7 @@ export function shake(n: number): void {
 interface Mote { s: Sprite; vx: number; vy: number; p: number; life: number; a: number }
 let motes: Mote[] = [];
 const AIR: Record<string, { c: number[]; n: number; vy: number; size: number; a: number }> = {
-  desk: { c: [0xf0e6cc], n: 16, vy: -5, size: 5, a: 0.35 }, under: { c: [0xf0e6cc], n: 16, vy: -5, size: 5, a: 0.35 },
+  desk: { c: [0xd8d8e0, 0xd8d8e0, 0xd8d8e0, 0xc4101a], n: 26, vy: 16, size: 5, a: 0.5 }, under: { c: [0xffb040, 0xff6a20], n: 34, vy: -34, size: 6, a: 0.85 },
   'boss-winter': { c: [0xffffff], n: 60, vy: 42, size: 8, a: 0.9 }, 'boss-tide': { c: [0xbdfbe8], n: 26, vy: 90, size: 5, a: 0.7 },
   'boss-moth': { c: [0xffe0a0, 0xc9a8ff], n: 34, vy: -12, size: 11, a: 0.75 }, 'boss-clockwork': { c: [0xffc860], n: 34, vy: -46, size: 6, a: 0.9 },
   'boss-butcher': { c: [0xffb060], n: 26, vy: -34, size: 6, a: 0.8 }, 'boss-beggar': { c: [0xf6e6a0, 0xffffff], n: 30, vy: 12, size: 7, a: 0.7 },
@@ -187,7 +178,7 @@ function frame(dt: number): void {
     // The page breathes, and candlelight flickers.
     const sx = Math.sin(T0 * 0.21) * w * 0.004;
     const sy = Math.cos(T0 * 0.17) * h * 0.004;
-    for (const s of [ink, spot, color]) s?.position.set(w / 2 + sx, h / 2 + sy);
+    for (const s of [ink, color]) s?.position.set(w / 2 + sx, h / 2 + sy);
     const f = 0.94 + 0.035 * Math.sin(T0 * 7.3) * Math.sin(T0 * 2.9) + 0.025 * Math.sin(T0 * 1.7);
     const v = Math.round(255 * Math.min(1, f + 0.03));
     if (ink) ink.tint = (v << 16) | (v << 8) | v;

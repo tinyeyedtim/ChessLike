@@ -1,6 +1,10 @@
 # Progress
 
-**In progress: the comic book rework. Read `COMIC REWORK.md` first. The published site still has the old look.**
+**2026-12-28: the comic book rework is done and published.** Normal battles are black, gray and blood red. Underbosses and bosses are full color. Read "A comic book being made" in DECISIONS.md. The owner tests next.
+
+How the look works: art comes from `tools/art` (`node tools/art/render.mjs <group>`, groups pieces, sets, masks, faces, scenes, cards, merchant, icons). `-ink` files are the black and gray versions. `src/ui/comic.ts` holds the opening page, eyes strip, slammed words and last panel. Their lines are `LINES` in `src/data/foes.ts`. `node tools/comic.mjs <a|b|c|d> <phone|pc>` photographs them for every boss and underboss.
+
+Idea for later, not asked for yet: a short comic page between battles that tells the story of the run.
 
 Last updated: 2026-12-26
 

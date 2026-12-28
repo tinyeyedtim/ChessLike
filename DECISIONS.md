@@ -265,8 +265,6 @@ Chosen by Claude while building, the owner may change them:
 The owner saw 13 example pictures and approved 1 to 4 and 11 to 13: "exactly what we want. Let's do a full rework of the games art style with this direction, from cards, to the menus to the pieces to the normal battles and the boss battles. We need more comic book moments for the boss battles." This replaces everything under "Look" about manuscripts, parchment, gray battles and no armored figures.
 
 - **Bold and bright like a comic book.** Saturated color, heavy black shadow with a feathered edge, light from the left, halftone dots, thick outlines, white-edged panels. Never cute, candy or childish. Characters are our own.
-- **Normal battles are in full color** from the first move: a cream and blue board in a city under attack. No more gray battles.
-- **Pencil means not inked yet.** What fog hides is an unfinished pencil page. A boss who hides in fog is fought on a pencil page until his king is found, then ink and color burst over it. It keeps the owner's older idea of color flooding in.
 - **Faces.** Every enemy and the player have a portrait. A boss stays unknown until he is found, with a black shape in his place.
 - **Comic moments** (`src/ui/comic.ts`): a splash page before underbosses and bosses, impact words, a strip with only the eyes on big hits, speech bubbles, a last page for checkmate. They never tell what fog hides, never change the rules, are short, can be tapped away, and are quieter with calm effects.
 - **Pieces:** the player has a white outline and white and blue armor, the enemy a red outline and dark steel, on every board, so sides never depend on color alone.
@@ -276,3 +274,18 @@ The owner saw 13 example pictures and approved 1 to 4 and 11 to 13: "exactly wha
 ## No pencil (2026-12-27)
 
 The owner: "Wait what's penciled? We are going for the full comic book rework" and "keep our music". Every mention of pencil in the comic book section above is replaced: hidden places are black ink smoke or deep shadow. The music stays as it is.
+
+## A comic book being made (2026-12-28, beats the two sections above)
+
+The owner: "we want dark and grey and black with minimal colors like blood for the normal matchs, and we want full cartoons for the underbosses and bosses, we can use some pencil sketch inspirations for parts but we are going for a comic book being created, so only if fit aids in that look."
+
+- **Normal battles are the inked page:** black, gray and white, with blood red as the only color. Only the yellow of move marks and upgrade badges is added, so the board stays easy to read. A captured piece leaves a blood stain that stays for the fight.
+- **Underbosses and bosses are the finished page:** full cartoon color.
+- **A boss who hides in fog starts as an inked page.** When his king is found, color floods over the board, pieces and place. It keeps the owner's older idea of color flooding in.
+- **Pencil** appears only as the blue guide lines that flash behind a portrait on the opening page before the color washes in.
+- **Menus, map, shop and cards are in full color,** so dark battles feel darker. My choice; told to the owner on 2026-12-28.
+- **Fog is black ink smoke.** The sound word for a capture by an unseen piece is always "SNATCH!", so it doesn't tell which piece did it.
+- **The cover is minimal.** The owner: "the cover should be more of just the name of the game, the dark king faded and the heart of the menu we already have just branded. This is still a minimal game if possible." So: the name, the faded king, the menu's burning city, nothing else. Keep new screens just as plain.
+- **Colored board squares have a middle brightness** (`middle()` in board.ts), so dark enemies and white players both stand out.
+- **Comic lettering is Comic Neue in capitals.** Sedgwick Ave Display was tried and was hard to read on a phone.
+- The music and the difficulty did not change.

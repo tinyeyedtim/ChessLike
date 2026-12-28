@@ -8,9 +8,14 @@ import { h, hold, modal } from './dom';
 import { icon, UP_ICON } from './icons';
 import { pieceUrl } from './board';
 import { myLook } from './paint';
+import { settings } from './store';
 
 export const mySet = (): string => myLook();
 export const pimg = (t: string, set = mySet(), cls = ''): HTMLImageElement => h('img', { class: 'pimg ' + cls, src: pieceUrl(set, t, 'color'), alt: PIECE_NAME[t[0] as PT], draggable: 'false' });
+/** A portrait. 'unknown' is a black shape. */
+export const face = (id: string, cls = ''): HTMLImageElement => h('img', { class: 'face ' + cls, src: `./art/faces/${id === 'dark' && /gray|raw/.test(cls) ? 'dark-ink' : id}.webp`, alt: '', draggable: 'false' });
+/** The player's portrait goes with the chess set. */
+export const myFace = (): string => (settings.look.set.startsWith('mine-') ? settings.look.set.slice(5) : 'light');
 const TYPE_ICON: Record<string, string> = { Pawn: 'pawn', Pieces: 'flag', Money: 'coin', Health: 'heart', Damage: 'sword', Trick: 'star', Board: 'target', Defense: 'shield', King: 'crown', Movement: 'arrows', Capture: 'bolt' };
 export const TIER = { easy: 'Easy', medium: 'Medium', elite: 'Elite', legendary: 'Legendary' } as const;
 export const lasts = (l: number | 'run' | 'use'): string => (l === 'run' ? 'Whole run' : l === 'use' ? 'One use' : l === 1 ? '1 battle' : `${l} battles`);

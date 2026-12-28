@@ -1,8 +1,5 @@
-import '@fontsource/almendra/400.css';
-import '@fontsource/almendra/700.css';
-import '@fontsource/im-fell-english/400.css';
-import '@fontsource/im-fell-english/400-italic.css';
-import '@fontsource/uncial-antiqua/400.css';
+import '@fontsource/anton/latin-400.css';
+import '@fontsource/comic-neue/latin-700.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './style.css';
@@ -91,11 +88,11 @@ async function boot(): Promise<void> {
   applySettings();
   setSaveFail(() => toast('This browser won’t let the game save. Download your save in Settings before you leave.'));
   await initStage();
-  await Promise.all([prepare(), document.fonts.load('700 20px Almendra'), document.fonts.load('20px "IM Fell English"'), document.fonts.load('700 20px Num', '0123')]).catch(() => undefined);
+  await Promise.all([prepare(), document.fonts.load('20px Anton'), document.fonts.load('700 20px "Comic Neue"')]).catch(() => undefined);
   bookView(route);
 }
 boot().catch((e: unknown) => {
-  document.getElementById('ui')!.replaceChildren(h('main', { class: 'page' }, h('h1', null, 'The book won’t open'), h('p', null, 'The game could not start on this device. Your save is safe. Try closing other tabs and loading the page again.'), h('p', { class: 'dim' }, String(e))));
+  document.getElementById('ui')!.replaceChildren(h('main', { class: 'page' }, h('h1', null, 'The game won’t start'), h('p', null, 'The game could not start on this device. Your save is safe. Try closing other tabs and loading the page again.'), h('p', { class: 'dim' }, String(e))));
 });
 declare global {
   interface Window { __game?: { game: typeof game; route: () => void; live: () => Battle | Setup | null; play: typeof play } }

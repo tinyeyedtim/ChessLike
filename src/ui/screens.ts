@@ -1,4 +1,4 @@
-/** The book, the menu and everything you can open from it. */
+/** The cover, the menu and everything you can open from it. */
 import { CARDS } from '../data/cards';
 import { BOSSES, BUFFS, DIFFICULTIES, UNDERBOSSES } from '../data/foes';
 import { ARMIES, T } from '../data/tuning';
@@ -8,7 +8,7 @@ import { Rng } from '../engine/rng';
 import type { PT } from '../engine/types';
 import { buffDue, buffOffer, keepLimit, lessonRun, newRun, practiceRun, type Run } from '../run/run';
 import { levels, music, nowPlaying, sfx, wake } from './audio';
-import { buffEl, cardEl, pimg, unitEl } from './bits';
+import { buffEl, cardEl, face, pimg, unitEl } from './bits';
 import { theBoard } from './battle';
 import { $, btn, h, modal, toast } from './dom';
 import { icon } from './icons';
@@ -32,9 +32,9 @@ export function bookView(go: Go): void {
     levels();
     sfx('book');
     cover.classList.add('open');
-    setTimeout(go, settings.low ? 100 : 950);
+    setTimeout(go, settings.low ? 100 : 450);
   };
-  const cover = h('button', { type: 'button', class: 'book', id: 'book', on: { click: open } }, h('span', { class: 'cover' }, h('span', { class: 'title' }, 'Chesslike'), h('span', { class: 'crest' }, icon('crown')), h('span', { class: 'open-me' }, 'Tap to open')));
+  const cover = h('button', { type: 'button', class: 'book', id: 'book', on: { click: open } }, h('span', { class: 'cover' }, face('dark', 'raw vs1'), h('span', { class: 'title' }, 'Chesslike'), h('span', { class: 'open-me' }, 'Tap to start')));
   $('ui').replaceChildren(h('main', { class: 'bookwrap' }, cover));
   cover.focus({ preventScroll: true });
 }
@@ -143,7 +143,7 @@ export function setsView(back: Go): void {
         };
         const own = h('input', { type: 'color', 'aria-label': `Any ${part} color`, value: now ?? SWATCHES[part][0], on: { change: () => pick(own.value) } });
         return h('div', { class: 'paints' }, h('b', null, { cloth: 'Cloth', trim: 'Trim', body: 'Body' }[part]),
-          h('button', { type: 'button', class: 'swatch plain' + (now ? '' : ' on'), title: 'As painted', 'aria-label': `${part}: as painted`, 'aria-pressed': String(!now), on: { click: () => pick() } }, '✕'),
+          h('button', { type: 'button', class: 'swatch plain' + (now ? '' : ' on'), title: 'As drawn', 'aria-label': `${part}: as drawn`, 'aria-pressed': String(!now), on: { click: () => pick() } }, '✕'),
           SWATCHES[part].map((c, i) => h('button', { type: 'button', class: 'swatch' + (now === c ? ' on' : ''), style: `background:${c}`, 'aria-label': `${part} color ${i + 1}`, 'aria-pressed': String(now === c), on: { click: () => { sfx('pick'); pick(c); } } })), own);
       }), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
   };
@@ -155,7 +155,7 @@ export function collectionView(back: Go): void {
   page('list', h('h1', null, 'Collection'), h('h3', null, `Cards ${seen.length}/${CARDS.length}`), h('div', { class: 'strip wrap center' }, CARDS.map((c) => (meta.cards.includes(c.id) ? cardEl(c.id, { small: true }) : h('div', { class: 'card small unseen' }, '?')))),
     h('h3', null, 'Kings'), h('div', { class: 'units center' }, [...BOSSES, ...UNDERBOSSES].map((b) => {
       const has = meta.foes.includes(b.id);
-      return h('button', { type: 'button', class: 'unit' + (has ? '' : ' off shade'), on: { click: () => has && modal(b.name, [h('div', { class: 'rowtop' }, pimg('k', b.id), h('p', null, 'text' in b ? `${b.trait}: ${b.text}` : b.note))]) } }, pimg('k', b.id), h('span', { class: 'uname' }, has ? b.name : 'Unknown'));
+      return h('button', { type: 'button', class: 'unit' + (has ? '' : ' off'), on: { click: () => has && modal(b.name, [h('div', { class: 'rowtop' }, face(b.id), h('p', null, 'text' in b ? `${b.trait}: ${b.text}` : b.note))]) } }, face(has ? b.id : 'unknown'), h('span', { class: 'uname' }, has ? b.name : 'Unknown'));
     })), h('h3', null, 'Buffs'), BUFFS.map((b) => buffEl(b.id)), h('div', { class: 'btns stick' }, btn('Back', back, { class: 'gold' })));
 }
 export function historyView(back: Go): void {

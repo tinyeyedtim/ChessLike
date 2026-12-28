@@ -49,6 +49,36 @@ export const BOSSES: readonly Boss[] = [
   { id: 'mirror', name: 'The Last King', fog: true, trait: 'Mirror', text: 'He copies the last elite card you played this run. At half health, he brings back his two most valuable captured pieces.', looks: 'Your own king, in black, with a cracked crown.', tip: "Think about what you'd hate to have used against you.", colors: ['#3a4fa3', '#e6b84c', '#16132b'] },
 ];
 
+/** What they say in the comic panels: before the fight, at half health, and when they fall. */
+export interface Lines { hello: string; hurt: string; end: string }
+const li = (hello: string, hurt: string, end: string): Lines => ({ hello, hurt, end });
+export const LINES: Readonly<Record<string, Lines>> = {
+  unknown: li('Closer. Come closer.', 'You can’t hit what you can’t see.', 'So. Now you know.'),
+  dark: li('Burn it. Burn all of it.', 'Is that all?', 'There are more of us.'),
+  gatekeeper: li('Nobody gets through.', 'The gate still stands.', 'It’s open. Go.'),
+  sergeant: li('Front line, forward!', 'Hold the line!', 'Company, dismissed.'),
+  horselord: li('Hear the hooves?', 'Ride them down!', 'Look after my horses.'),
+  deacon: li('Kneel, or fall.', 'Blasphemy!', 'Say a word for me.'),
+  mason: li('I’ll bury you in brick.', 'Walls can be rebuilt.', 'Good stone. Bad luck.'),
+  avenger: li('For every one you took.', 'Now I’m angry.', 'It never brought them back.'),
+  trapper: li('Watch your step.', 'You missed one.', 'Caught in my own snare.'),
+  pikeman: li('Mind the sharp end.', 'I’ve had worse.', 'You had the longer reach.'),
+  tower: li('I own these streets.', 'The tower holds!', 'Timber.'),
+  runaway: li('Catch me first.', 'Not that way!', 'No more doors.'),
+  squatter: li('This is my spot.', 'I’m not moving.', 'Fine. Keep it.'),
+  gambler: li('Double or nothing.', 'All in!', 'The house wins.'),
+  blind: li('I hear your heart.', 'Louder. Hit me louder.', 'At last. Silence.'),
+  tide: li('The water is rising.', 'You can’t stab the sea.', 'Back to the deep.'),
+  twins: li('Which of us first?', 'You hurt my brother!', 'Together, then.'),
+  clockwork: li('Tick. Tock. Dead.', 'A gear slipped.', 'Tick. Tick. Ti…'),
+  moth: li('Your light looks warm.', 'The dark is mine!', 'Dust. Only dust.'),
+  beggar: li('Spare a crown?', 'I’ve lost more than this.', 'Nothing left to take.'),
+  butcher: li('Fresh meat.', 'Cut deeper, boy.', 'The knife slipped.'),
+  winter: li('Feel that? It’s your blood freezing.', 'I don’t bleed. I crack.', 'Spring. Damn it.'),
+  puppet: li('Who pulls your strings?', 'You cut a string!', 'Curtain.'),
+  mirror: li('I was you, once.', 'You fight like I did.', 'Now you wear it.'),
+};
+
 export interface Buff {
   id: string;
   name: string;

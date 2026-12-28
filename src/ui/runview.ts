@@ -9,7 +9,7 @@ import {
   settleCaptured, slotLimit, swapOffers, takeBossPiece, takeFreeCard, takeFreePawn, takeRecruit, takeShopCard, takeUpgrade, tradeCard, upPrice, whyNot, whyNotJoin, type Kit, type Offer, type Reward, type Run, type Unit,
 } from '../run/run';
 import { music, sfx } from './audio';
-import { buffEl, cardEl, hasMate, hearts, pimg, readCard, unitEl, upSeal } from './bits';
+import { buffEl, cardEl, face, hasMate, hearts, pimg, readCard, unitEl, upSeal } from './bits';
 import { $, btn, h, modal, toast } from './dom';
 import { icon } from './icons';
 import { askChoices } from './setup';
@@ -49,7 +49,7 @@ export function mapView(run: Run, go: Go, menu: Go): void {
     const u = kind === 'underboss' ? UNDERBOSSES.find((x) => x.id === run.unders[T.underbosses.indexOf(n)]) : null;
     const tw = near ? run.twist[n] : undefined;
     const label = kind === 'boss' ? (run.bossKnown ? boss.name : 'Unknown') : u ? (near ? u.name : 'Underboss') : `Battle ${n}`;
-    const body = n < run.battle ? icon('sword') : kind === 'boss' ? (run.bossKnown ? pimg('k', boss.id) : h('b', null, '?')) : u ? (near ? pimg('k', u.id) : icon('crown')) : tw ? [icon(TWIST[tw]![1]), h('small', null, n)] : String(n);
+    const body = n < run.battle ? icon('sword') : kind === 'boss' ? (run.bossKnown ? face(boss.id) : h('b', null, '?')) : u ? (near ? face(u.id) : icon('crown')) : tw ? [icon(TWIST[tw]![1]), h('small', null, n)] : String(n);
     return h('button', {
       type: 'button', class: `node ${kind}${n < run.battle ? ' done' : n === run.battle ? ' now' : ''}`, 'aria-label': `${label}${tw ? ', ' + TWIST[tw]![0] : ''}${n < run.battle ? ', won' : `${n === run.battle ? ', next' : ''}. Winning brings ${GIFT[giftAt(n)][1]}`}`,
       on: { click: () => {
@@ -92,7 +92,7 @@ let sceneNow = '';
 const rewardScene = (run: Run): void => {
   const n = 'desk' + ((run.battle + run.leg) % 3);
   if (sceneNow !== n) sceneNow = n;
-  void setScene(n, { color: 0.6 });
+  void setScene(n, { color: 1 });
 };
 export function capturedView(run: Run, go: Go, menu: Go): void {
   rewardScene(run);
@@ -323,16 +323,17 @@ export function wonView(run: Run, go: Go): void {
   music('victory');
   const last = run.leg >= T.runs;
   page('end', h('h1', null, last ? 'The Last King has fallen' : `Run ${run.leg} is won`),
-    h('p', { class: 'center lead' }, last ? (run.diff === 1 ? 'Ten kings, ten crowns. You set his down on the empty throne, and nobody picks it up. The book closes by itself.' : 'Ten kings, ten crowns. Yet somewhere a bell rings, and a harder road is waiting. Try it as a King.') : `${foeName(run.boss)} is beaten, and his chess set is yours. ${T.runs - run.leg} ${T.runs - run.leg === 1 ? 'king is' : 'kings are'} left.`),
+    h('p', { class: 'center lead' }, last ? (run.diff === 1 ? 'Ten kings, ten crowns. You set his down on the empty throne, and nobody picks it up. The last page turns by itself.' : 'Ten kings, ten crowns. Yet somewhere a bell rings, and a harder road is waiting. Try it as a King.') : `${foeName(run.boss)} is beaten, and his chess set is yours. ${T.runs - run.leg} ${T.runs - run.leg === 1 ? 'king is' : 'kings are'} left.`),
     last && run.diff === 1 ? h('div', { class: 'crown' }, icon('crown')) : h('div', { class: 'units center' }, (['k', 'q', 'r', 'b', 'n', 'p'] as PT[]).map((t) => pimg(t, run.boss, 'bigp'))),
     stats(run), h('p', { class: 'center dim' }, last ? '' : `Your whole army comes along, with up to $${T.carryMoney}, your unplayed cards and all your buffs. You also pick a new buff.`),
-    h('div', { class: 'btns stick' }, btn(last ? 'Close the book' : 'Continue', () => { game.run = null; save(); go(); }, { class: 'gold big', id: 'on' })));
+    h('div', { class: 'btns stick' }, btn(last ? 'The end' : 'Continue', () => { game.run = null; save(); go(); }, { class: 'gold big', id: 'on' })));
 }
 export function overView(run: Run, go: Go): void {
-  void setScene('death', { color: 0 });
+  void setScene('death', { color: 1 });
   music(run.practice ? 'menu' : 'death');
   const again = run.diff === 0 && run.leg > 1;
   page('end lost', h('h1', null, run.practice ? 'Practice over' : 'The run is over'),
+    run.practice ? '' : face(run.foe?.who && (run.foe.kind !== 'boss' || run.bossKnown) ? run.foe.who : 'dark', 'killer'),
     run.practice ? '' : h('p', { class: 'center lead' }, `Battle ${run.battle} of run ${run.leg}. ${run.foe?.who ? foeName(run.foe.who) + ' stands over your king.' : 'It was an ordinary enemy, which is somehow worse.'}`),
     run.practice ? '' : h('p', { class: 'center' }, again ? `As a Squire you start run ${run.leg} again, with what you brought into it.` : run.leg > 1 ? 'You go back to the first run. The chess sets you won stay yours.' : 'The page turns back to the beginning.'),
     run.practice ? '' : stats(run), h('div', { class: 'btns stick' }, btn('Continue', () => { game.run = null; save(); go(); }, { class: 'gold big', id: 'on' })));

@@ -106,11 +106,11 @@ After each step: test, update the notes, commit, publish, check the live site.
 
 # Comic book rework (started 2026-12-27, approved by the owner)
 
-1. [ ] Drawing engine and pieces: all sets, pencil versions, color masks.
-2. [ ] Portraits: player, enemy, 12 underbosses, 10 bosses.
-3. [ ] Backgrounds: 3 cities, 3 underboss scenes, 10 boss scenes, menu, map, 5 shops, win, defeat.
-4. [ ] Cards (153) and the merchant.
-5. [ ] Fonts, menus, cards, map, shop, pop-ups as comic pages.
-6. [ ] Board, marks, hits, battle panels.
-7. [ ] Comic moments for underbosses and bosses.
-8. [ ] All checks in three browsers, size, notes, publish.
+1. [x] Drawing engine and pieces: all sets, inked versions, color masks.
+2. [x] Portraits: player, enemy, 12 underbosses, 10 bosses.
+3. [x] Backgrounds: 3 cities, 3 underboss scenes, 10 boss scenes, menu, map, 5 shops, win, defeat.
+4. [x] Cards (153) and the merchant.
+5. [x] Fonts, menus, cards, map, shop, pop-ups as comic pages.
+6. [x] Board, marks, hits, battle panels.
+7. [x] Comic moments for underbosses and bosses.
+8. [x] All checks in three browsers, size, notes, publish.

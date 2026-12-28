@@ -6,8 +6,8 @@ import { Rng } from '../engine/rng';
 import type { Piece, PT } from '../engine/types';
 import { activeIds, beginBattle, copyTarget, handLimit, cardCount, horses, isOn, maxHp, playCard, removeActive, slotLimit, tradeUp, whyNot, type ActiveCard, type PlayChoice, type Run } from '../run/run';
 import { autoPlace, canPlace, currentMods, fieldArmy, livingWall, pickOk, zoneFor, type FieldPiece, type Placement } from '../run/battle';
-import { cardEl, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } from './bits';
-import { battleMusic, dressBattle, fitBoard, theBoard } from './battle';
+import { cardEl, face, hasMate, hearts, pimg, readCard, readPiece, unitEl, upSeal } from './bits';
+import { battleMusic, dressBattle, fitBoard, inky, theBoard } from './battle';
 import type { Mark } from './board';
 import { $, btn, h, modal, toast, wait } from './dom';
 import { foeBtn, foePage, myBtn, myPage } from './foe';
@@ -33,7 +33,7 @@ export class Setup {
     this.cleanup.forEach((f) => f());
   }
   async open(): Promise<void> {
-    $('ui').replaceChildren(h('main', { class: 'battle setupview' }, this.top, h('div', { id: 'spot' }), this.side));
+    $('ui').replaceChildren(h('main', { class: 'battle setupview' + (inky(this.run, this.run.foe!.fog || !this.run.bossKnown) ? ' inky' : '') }, this.top, h('div', { id: 'spot' }), this.side));
     fitBoard();
     this.refield();
     this.draw();
@@ -254,7 +254,7 @@ export class Setup {
     const count = (t: PT): number => f.units.filter((x) => x === t).length;
     const set = f.who || 'dark';
     this.top.replaceChildren(
-      h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : secret ? 'Unknown' : 'The enemy'), hearts(f.hp, f.hp))),
+      h('div', { class: 'who' }, face(f.who || (secret ? 'unknown' : 'dark'), inky(run, run.foe!.fog || !run.bossKnown) ? 'gray' : ''), h('div', null, h('h2', null, f.who ? foeName(f.who) : secret ? 'Unknown' : 'The enemy'), hearts(f.hp, f.hp))),
       h('div', { class: 'chips' }, foeBtn(() => foePage({ who: f.who, secret, cards: mods, more: more > 0 || (f.kind === 'boss' && !scout), pieces: null, fog: f.fog })),
         boss ? h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)]) } }, boss.trait) : '',
         mods.map((m) => h('button', { type: 'button', class: 'chip ' + CARD[m]!.tier, on: { click: () => readCard(m) } }, CARD[m]!.name)),

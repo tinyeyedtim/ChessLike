@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { CARDS } from '../src/data/cards';
-import { BOSSES } from '../src/data/foes';
+import { BOSSES, LINES, UNDERBOSSES } from '../src/data/foes';
 import { apart, PARTS, rgb, SWATCHES, tint, TOO_CLOSE } from '../src/ui/paint';
 
 test('colors that look alike are close, and light against dark is not', () => {
@@ -22,4 +22,12 @@ test('every picture the game asks for is there', () => {
   for (let i = 0; i < 5; i++) expect(existsSync(`public/art/merchant/${i}.webp`)).toBe(true);
   for (const set of ['light', ...BOSSES.map((b) => 'mine-' + b.id)]) for (const t of 'pnbrqk') expect(existsSync(`public/art/masks/${set}-${t}.webp`), set + t).toBe(true);
   for (const p of PARTS) expect(new Set(SWATCHES[p]).size).toBe(8);
+});
+test('everyone has a face, eyes, lines and pieces', () => {
+  const all = ['light', 'dark', ...BOSSES.map((b) => b.id), ...UNDERBOSSES.map((u) => u.id)];
+  for (const id of all) for (const f of [id, id + '-eyes']) expect(existsSync(`public/art/faces/${f}.webp`), f).toBe(true);
+  for (const f of ['unknown', 'dark-ink', 'dark-eyes-ink']) expect(existsSync(`public/art/faces/${f}.webp`), f).toBe(true);
+  for (const id of ['unknown', ...all.slice(1)]) for (const s of Object.values(LINES[id]!)) expect(s.length, id).toBeGreaterThan(2);
+  for (const set of ['light', 'dark', ...BOSSES.flatMap((b) => [b.id, 'mine-' + b.id])]) for (const t of 'pnbrqk') for (const v of ['ink', 'color']) expect(existsSync(`public/art/pieces/${set}-${t}-${v}.webp`), set + t + v).toBe(true);
+  for (const b of BOSSES) for (const w of ['wide', 'tall']) for (const v of ['ink', 'color']) expect(existsSync(`public/art/scenes/boss-${b.id}-${w}-${v}.webp`), b.id + w + v).toBe(true);
 });

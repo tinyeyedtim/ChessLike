@@ -1,6 +1,6 @@
 /** The battle screen: taps, previews, animation, the enemy's turns. */
 import { CARD } from '../data/cards';
-import { BOSSES, UNDERBOSSES } from '../data/foes';
+import { BOSSES, LINES, UNDERBOSSES } from '../data/foes';
 import { aiLevel, T } from '../data/tuning';
 import { jumpsTwice, reach } from '../engine/look';
 import { LESSONS } from '../data/lessons';
@@ -12,8 +12,9 @@ import type { Ev, Move, Piece, State } from '../engine/types';
 import { activeIds, endBattle, isOn, lessonRun, type Run } from '../run/run';
 import type { Ask } from './ai.worker';
 import { danger, drive, music, sfx } from './audio';
-import { hearts, mySet, pimg, readCard, readPiece } from './bits';
-import { BoardView, bossPalette, flushTweens, INK, PLAIN, underPalette, type Mark, type SetName } from './board';
+import { face, hearts, myFace, pimg, readCard, readPiece } from './bits';
+import { BoardView, bossPalette, flushTweens, INK, underPalette, type Mark, type SetName } from './board';
+import { eyes, lastPanel, slam, splash } from './comic';
 import { $, btn, h, hold, modal, say, toast, wait } from './dom';
 import { foeBtn, foePage, HIS, myBtn, myPage } from './foe';
 import { icon } from './icons';
@@ -59,25 +60,27 @@ export function fitBoard(): void {
   board.fit(r.x + (r.width - s) / 2, r.y + (r.height - s) / 2, s);
 }
 
+/** Normal battles are the inked page: black and gray with blood red. So is a boss until he is found. Everyone else is in full color. */
+export const inky = (run: Run, hidden: boolean): boolean => run.foe!.kind === 'normal' || (run.foe!.kind === 'boss' && hidden);
+
 /** Sets up the right place, colors and chess sets for a fight. */
 export async function dressBattle(run: Run, revealed: boolean): Promise<void> {
   const f = run.foe!;
   const b = theBoard();
   const unknown = f.kind === 'boss' && !run.bossKnown && !revealed;
-  const step = Math.min(0.55, ((run.battle - 1) / 10) * 0.35 + (run.leg - 1) * 0.03);
-  const me = async (): Promise<SetName> => ({ set: await lookAgainst(f.kind === 'normal' || unknown ? 'dark' : f.who), inkToo: false });
+  const me = async (): Promise<SetName> => ({ set: await lookAgainst(f.kind === 'normal' || unknown ? 'dark' : f.who), inkToo: true });
   if (f.kind === 'boss' && !unknown) {
     const boss = BOSSES.find((x) => x.id === f.who)!;
     const c = !f.fog || revealed ? 1 : 0;
     void setScene('boss-' + f.who, { color: c });
-    await b.setup(run.N, INK, bossPalette(boss.colors), c, [await me(), { set: f.who, inkToo: false }], [c || 0.15, c]);
+    await b.setup(run.N, INK, bossPalette(boss.colors), c, [await me(), { set: f.who, inkToo: true }], [c, c]);
   } else if (f.kind === 'underboss') {
     const u = UNDERBOSSES.find((x) => x.id === f.who)!;
-    void setScene('under' + (UNDERBOSSES.indexOf(u) % 3), { color: 0, tint: u.color });
-    await b.setup(run.N, INK, underPalette(u.color), 1, [await me(), { set: f.who, inkToo: false }], [0.45 + step, 1]);
+    void setScene('under' + (UNDERBOSSES.indexOf(u) % 3), { color: 1 });
+    await b.setup(run.N, INK, underPalette(u.color), 1, [await me(), { set: f.who, inkToo: false }], [1, 1]);
   } else {
-    void setScene('desk' + ((run.battle + run.leg) % 3), { color: step });
-    await b.setup(run.N, INK, PLAIN, step, [await me(), { set: 'dark', inkToo: false }], [Math.min(1, 0.2 + step * 1.4), step]);
+    void setScene('desk' + ((run.battle + run.leg) % 3), { color: 1 });
+    await b.setup(run.N, INK, INK, 0, [await me(), { set: 'dark', inkToo: true }], [0, 0]);
   }
 }
 export function battleMusic(run: Run, s: State | null): void {
@@ -97,6 +100,9 @@ const BONUS: Record<string, string> = {
   x2: 'Your pawn can move again.', breakthrough: 'Your rook can move again.', trample: 'Your knight can jump again.', encore: 'Your queen can move again, but not to give a new check.', x38: 'Your new piece can move at once.', jump: 'Jump again with the same knight.', m18: 'Move a second pawn.', x18: 'Take your second turn. It can’t give check.',
 };
 
+/** The sound of a capture, by who does it. */
+const HIT: Record<string, string> = { p: 'STAB!', n: 'STOMP!', b: 'SLASH!', r: 'SMASH!', q: 'KRUNCH!', k: 'THUD!' };
+
 export class Battle {
   s: State;
   private sel = 0;
@@ -110,6 +116,8 @@ export class Battle {
   private planned = 0;
   private hint: Move | null = null;
   private cursor = -1;
+  private saidHalf = false;
+  private saidSudden = false;
   private el!: { foe: HTMLElement; me: HTMLElement; bar: HTMLElement; msg: HTMLElement; acts: HTMLElement };
   private cleanup: (() => void)[] = [];
 
@@ -132,7 +140,7 @@ export class Battle {
     const acts = h('div', { class: 'acts' });
     const bar = h('div', { class: 'bar' });
     this.el = { foe, me, bar, msg, acts };
-    $('ui').replaceChildren(h('main', { class: 'battle' }, foe, h('div', { id: 'spot' }), h('section', { class: 'side low' }, msg, acts, me, bar)));
+    $('ui').replaceChildren(h('main', { class: 'battle' + (this.inky ? ' inky' : '') }, foe, h('div', { id: 'spot' }), h('section', { class: 'side low' }, msg, acts, me, bar)));
     fitBoard();
     await dressBattle(run, !this.s.fog[1]);
     if (this.dead) return;
@@ -158,15 +166,19 @@ export class Battle {
 
   private async intro(): Promise<void> {
     const f = this.run.foe!;
-    if (this.unknown) return;
     const boss = BOSSES.find((x) => x.id === f.who);
     const u = UNDERBOSSES.find((x) => x.id === f.who);
-    const card = h('div', { class: 'intro', on: { click: () => card.remove() } }, h('small', null, boss ? `Final boss of run ${this.run.leg}` : 'Underboss'), h('h1', null, foeName(f.who)), h('p', null, boss ? `${boss.trait}: ${boss.text}` : u!.note));
-    $('ui').append(card);
+    const kick = boss ? `Final boss of run ${this.run.leg}` : 'Underboss';
     sfx(boss ? 'boom' : 'page');
-    for (let t = 0; t < (boss ? 34 : 18) && card.isConnected; t++) await wait(100);
-    card.classList.add('bye');
-    setTimeout(() => card.remove(), 400);
+    if (this.unknown) return splash({ who: '', kick, name: 'Unknown', text: 'A card keeps him hidden. Find his king to see his face.', colors: ['#3c3c45', '#0a0a10'], inky: true });
+    return splash({ who: f.who, kick, name: foeName(f.who), text: boss ? `${boss.trait}: ${boss.text}` : u!.note, colors: boss ? [boss.colors[1], boss.colors[0]] : ['#ffd400', u!.color], inky: this.inky });
+  }
+  /** Who shows his eyes in the big moments. Empty while he is a secret. */
+  private get foeFace(): string {
+    return this.unknown ? '' : this.run.foe!.who || 'dark';
+  }
+  private get inky(): boolean {
+    return inky(this.run, this.s.fog[1]);
   }
 
   // ------------------------------------------------------------ Showing the position
@@ -270,13 +282,14 @@ export class Battle {
     const u = UNDERBOSSES.find((x) => x.id === f.who);
     const set = f.who || 'dark';
     const chip = (id: string, extra = ''): HTMLElement => h('button', { type: 'button', class: 'chip ' + CARD[id]!.tier, on: { click: () => readCard(id) } }, CARD[id]!.name + extra);
+    document.querySelector('.battle')?.classList.toggle('inky', this.inky);
     const takenIds = s.dead.filter((p) => p.side === 1).map((p) => p.t);
     this.el.foe.replaceChildren(
-      h('div', { class: 'who' }, pimg('k', set, 'face'), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
+      h('div', { class: 'who' }, face(this.foeFace || 'unknown', this.inky ? 'gray' : ''), h('div', null, h('h2', null, f.who ? foeName(f.who) : this.unknown ? 'Unknown' : 'The enemy'), hearts(Math.max(0, s.hp[1]), s.max[1])), takenIds.length > 0 ? h('div', { class: 'taken', 'aria-label': 'Enemy pieces you have captured' }, takenIds.map((t) => pimg(t, set))) : ''),
       h('div', { class: 'chips' }, foeBtn(() => this.army()), boss && h('button', { type: 'button', class: 'chip trait', on: { click: () => modal(boss.name, [h('div', { class: 'rowtop' }, pimg('k', boss.id), h('div', null, h('p', null, h('b', null, boss.trait + ': '), boss.text), h('p', { class: 'dim' }, 'Tip: ' + boss.tip)))]) } }, boss.trait),
         f.mods.map((m) => chip(m)), f.stacked && h('span', { class: 'chip' }, 'Stacked: pays double'), f.rich && !f.stacked && h('span', { class: 'chip' }, icon('coin'), 'Rich'), s.fog[1] && h('span', { class: 'chip fogchip' }, icon('fog'), 'His king: Unknown'), u && !f.mods.length && u.note));
     this.el.me.replaceChildren(
-      h('div', { class: 'who' }, pimg('k', mySet(), 'face'), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
+      h('div', { class: 'who' }, face(myFace(), this.inky ? 'gray' : ''), h('div', null, h('h2', null, 'You'), hearts(Math.max(0, s.hp[0]), s.max[0])), s.dead.some((p) => p.side === 0) ? h('div', { class: 'taken', 'aria-label': 'Your captured pieces' }, s.dead.filter((p) => p.side === 0).map((p) => pimg(p.t))) : ''),
       h('div', { class: 'chips' }, myBtn(() => this.mineArmy()), run.active.map((a) => chip(a.copy ?? a.id, a.left ? ` (${a.left})` : '')), run.buffs.length > 0 && h('span', { class: 'chip' }, `${run.buffs.length} buff${run.buffs.length > 1 ? 's' : ''}`)));
     // Abilities
     const acts: HTMLElement[] = [];
@@ -612,7 +625,7 @@ export class Battle {
   /** Reads a square: a piece, its upgrades and state, or "Unknown". */
   private read(sq: number): void {
     if (sq < 0) return;
-    if (this.s.fog[1] && !this.seen()[sq]) return void modal('Unknown', [h('p', null, 'This part of the page hasn’t been painted yet. Move a piece so that it could reach this square, and you’ll see what’s there.')]);
+    if (this.s.fog[1] && !this.seen()[sq]) return void modal('Unknown', [h('p', null, 'This part of the board is hidden in black smoke. Move a piece so that it could reach this square, and you’ll see what’s there.')]);
     const p = known(this.s, 0).ps.find((x) => x.sq === sq);
     if (!p) {
       const m = this.sel ? this.legal.find((x) => this.mine(x) && this.moveSq(x) === sq) : undefined;
@@ -806,6 +819,8 @@ export class Battle {
           sfx('capture');
           if (v) {
             const mine = v.side === 0;
+            // A taker the player can't see keeps his kind a secret.
+            b.word(v.sq, b.shown.has(e.by) ? HIT[at(e.by)!.t]! : 'SNATCH!', 0.95);
             void b.fall(v, Math.random() < 0.5 ? 1 : -1);
             if (mine && !b.shown.has(e.by)) toast(`Something in the fog took your ${PIECE_NAME[at(e.id)!.t].toLowerCase()}.`);
           }
@@ -827,7 +842,8 @@ export class Battle {
           sfx('no');
           if (v) await b.bump(v, e.sq);
           if (t) {
-            b.ring(t.sq, 0xe0ae45);
+            b.ring(t.sq, 0xffd400);
+            b.word(t.sq, 'KLANG!', 0.8);
             b.float(t.sq, 'Blocked!', 'note');
           }
           break;
@@ -851,7 +867,7 @@ export class Battle {
           if (v && p) {
             sfx('promo');
             b.sparkle(v.sq);
-            b.ring(v.sq, 0xffd66b);
+            b.ring(v.sq, 0xffd400);
             b.appear({ ...p, t: e.t });
             await wait(200);
           }
@@ -885,6 +901,7 @@ export class Battle {
           }
           if (why) toast(`${e.side ? 'Enemy king' : 'Your king'} −${e.amt}: ${why}`, 'dmg');
           say(`${e.side ? 'Enemy' : 'Your'} king loses ${e.amt} health`);
+          await this.big(e.side, e.amt, z);
           await wait(settings.fast ? 120 : 380);
           break;
         }
@@ -916,7 +933,8 @@ export class Battle {
           sfx('boom');
           toast('A decoy! The real king is still hiding.');
           if (v) {
-            b.sparkle(e.sq, 0xd9679b);
+            b.word(e.sq, 'FAKE!', 1.2);
+            b.sparkle(e.sq, 0xff5aa0);
             await b.fall(v);
           }
           break;
@@ -929,9 +947,14 @@ export class Battle {
           break;
         case 'sudden':
           sfx('tick');
+          if (!this.saidSudden) {
+            this.saidSudden = true;
+            await slam('Sudden death!', this.inky);
+          }
           toast('Sudden death: both kings lose 1.');
           break;
         case 'bonus':
+          if (e.side === 1 && this.foeFace === 'clockwork' && !nameOf(e.why)) await eyes('clockwork', 'Tick. Tock.', { inky: this.inky });
           if (e.side === 1) toast(`${nameOf(e.why) || 'He'}: he moves again.`);
           break;
         case 'wait':
@@ -945,6 +968,18 @@ export class Battle {
       }
     }
     void vis;
+  }
+  /** Close-ups for a heavy hit, and for a named enemy who drops to half his health. */
+  private async big(side: 0 | 1, amt: number, z: State): Promise<void> {
+    const who = this.foeFace;
+    const half = side === 1 && this.run.foe!.kind !== 'normal' && !this.saidHalf && z.hp[1] > 0 && z.hp[1] <= z.max[1] / 2;
+    if (half && who) {
+      this.saidHalf = true;
+      return eyes(who, LINES[who]!.hurt, { inky: this.inky, long: true });
+    }
+    if (amt < 3) return;
+    if (side === 1) return eyes(myFace(), `−${amt}!`, { mine: true, inky: this.inky });
+    if (who) return eyes(who, `−${amt}!`, { inky: this.inky });
   }
   private tell(why: string, sq: number): void {
     const n = nameOf(why);
@@ -1001,9 +1036,11 @@ export class Battle {
       const at = b.screen(k.sq);
       b.startFlood();
       const fl = flood(at.x, at.y);
-      toast(`${foeName(f.who)}!`, 'big');
+      this.hud();
       if (v) await b.pop(v);
       await fl;
+      if (this.dead) return;
+      await eyes(f.who, `${foeName(f.who)}!`, { long: true });
     } else {
       toast('You found the king!', 'big');
       if (v) await b.pop(v);
@@ -1038,7 +1075,7 @@ export class Battle {
       shut();
     };
     const dawn = !won && o.how !== 'resign' && this.run.active.some((a) => a.id === 'l3');
-    const shut = modal(won ? 'Victory' : dawn ? 'Second Dawn' : 'Defeat', [h('p', { class: 'center' }, dawn ? how + ' But the sun comes up, and so does he. Fight this battle again with full health.' : how), tale && why, h('div', { class: 'btns' }, tale && show, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
+    const shut = modal(won ? 'Victory' : dawn ? 'Second Dawn' : 'Defeat', [lastPanel(this.foeFace, won, { how: o.how, inky: this.inky }), h('p', { class: 'center' }, dawn ? how + ' But the sun comes up, and so does he. Fight this battle again with full health.' : how), tale && why, h('div', { class: 'btns' }, tale && show, btn('Continue', go, { class: 'gold', id: 'continue' }))], {
       class: 'over ' + (won ? 'won' : 'lost'), close: false,
       onClose: () => {
         if (!looking) this.leave();
